@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JKR Mines Energy Intelligence</title>
+<meta name="claude:search" content="A mining and stone-crushing energy intelligence dashboard for an M-Sand plant. Managers see energy use per tonne, cost per tonne, hidden energy leakage, an interactive plant map and single-line diagram, production-area efficiency, a live crusher digital twin, contract demand headroom, benchmarking and savings estimates. Light industrial look with sand and safety-yellow machinery illustrations, like a plant SCADA cockpit or BI scorecard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a plant cockpit for owners and top management, dense, factual, rupee-first
+   IDEA the crusher control-room mimic panel, translated into business language (SEE / ANALYSE / SAVE)
+   PICTURE the illustrated process flow of the JKR plant, live, clickable to every motor; a crusher digital twin
+   COLOUR white ground, granite ink, M-sand ochre leads, machine yellow bodies, energy blue for kWh, signal orange for leakage
+   TYPE Barlow Condensed (equipment-plate lettering) for figures and titles + Barlow for text
+   LAYOUT finding title over SEE/ANALYSE/SAVE band, KPI grid, then two-thirds chart + one-third breakdown; stacks under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101315);--panel:light-dark(#f7f5f1,#171b1e);--panel2:light-dark(#fbf3e3,#221d14);--line:light-dark(#e6e0d5,#2b3136);--ink:light-dark(#1c1e20,#eef0f1);--mute:light-dark(#5d6268,#a1a9b0);--sand:light-dark(#c98a22,#e0a640);--sandl:light-dark(#f6e3bd,#4a3a1c);--volt:light-dark(#1a66c4,#5b9ef0);--voltl:light-dark(#d6e6fa,#1d3350);--ore:light-dark(#e0531a,#ff7a45);--orel:light-dark(#fde3d6,#46241a);--ok:light-dark(#23874f,#4fc184);--idle:light-dark(#d62828,#ff5c5c);--off:light-dark(#a9b0b6,#4c545b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}html{scroll-padding-top:130px}body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:-.01em}
+h1{font-size:clamp(30px,3.6vw,46px);line-height:1.05;margin:0;text-wrap:balance;font-weight:700}
+h2{font-size:clamp(24px,2.4vw,32px);line-height:1.1;margin:0 0 4px;font-weight:700;text-wrap:balance}
+h3{font-size:20px;margin:0 0 8px;font-weight:600}
+.wrap{max-width:1320px;margin:0 auto;padding:0 max(16px,3vw)}
+.mute{color:var(--mute)}.small{font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text,.ax{font:13px Barlow,sans-serif;fill:var(--mute)}.grid{stroke:var(--line)}
+.scroll{overflow-x:auto}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--sand)}.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--volt);outline-offset:2px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.t-m{background:var(--voltl);color:var(--volt)}.t-e{background:var(--sandl);color:light-dark(#7a520d,#f3cd84)}.t-a{background:var(--orel);color:var(--ore)}
+.nw{white-space:nowrap}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:8px;white-space:pre-line;max-width:260px;display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>try{const t=localStorage.getItem("jkr-theme");if(t)document.documentElement.dataset.theme=t}catch(_){}</script>
+</head>
+<body>
+<div id="tip"></div>
+
+<style>
+.top{border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0 8px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo b{font:700 22px/1 "Barlow Condensed";display:block}.logo span{font-size:13px;color:var(--mute)}
+.by{margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.ku{font:600 15px/1.1 Barlow;text-align:right}.ku small{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.vp{display:flex;align-items:center;gap:8px;padding-left:12px;border-left:1px solid var(--line)}.vp .ku{font:700 19px/1.05 "Barlow Condensed";text-align:left}
+.vpm{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:var(--volt);color:#fff;font:700 17px/1 "Barlow Condensed"}
+.vlogo{width:44px;height:44px;object-fit:contain;background:#fff;border-radius:10px;padding:3px;border:1px solid var(--line);flex:none}
+.ku.em{font-size:14px;color:var(--mute)}
+.live{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-weight:600;font-size:14px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px transparent}}
+.demo{font-size:13px;font-weight:600;background:var(--sandl);color:light-dark(#7a520d,#f3cd84);padding:4px 10px;border-radius:99px;white-space:nowrap}
+.navrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-bottom:8px}
+.thm{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 6px;border:1px solid var(--line);border-radius:99px;background:var(--bg);cursor:pointer;font-weight:600;font-size:14px;flex:none}
+.thm .tk{position:relative;width:46px;height:26px;border-radius:13px;background:light-dark(#f6e3bd,#2b3a55);transition:background .25s}
+.thm .tk i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#e0a100;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .25s,background .25s}
+.thm[aria-checked=true] .tk i{transform:translateX(20px);background:#eef0f1;box-shadow:inset -6px -2px 0 0 #8fa3c4}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1 1 560px}
+.tabs a{flex:none;text-decoration:none;color:var(--mute);font-weight:600;padding:10px 12px;border-radius:9px;min-height:44px;display:flex;align-items:center}
+.tabs a:hover{color:var(--ink);background:var(--panel)}
+.tabs a[aria-current=page]{color:var(--ink);background:var(--sandl)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{border:0;background:none;padding:0 12px;min-height:40px;cursor:pointer;font-weight:600;font-size:14px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media(max-width:700px){.top{position:static}.ku{text-align:left}.vp{border:0;padding:0}.by{margin-left:0;justify-content:flex-start}}
+</style>
+<header class="top">
+ <div class="wrap">
+  <div class="brand">
+   <div class="logo">
+    <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><path d="M23 2 42 13v20L23 44 4 33V13z" fill="#c98a22"/><path d="M4 33 23 22l19 11-19 11z" fill="#9c6812"/><path d="M12 30l7-12 5 7 4-5 7 10z" fill="#fff" opacity=".9"/></svg>
+    <div><b>JKR M-Sand Units</b><span>Mining Energy Intelligence · Huluvenahalli, Bengaluru South</span></div>
+   </div>
+   <div class="by">
+    <span class="demo">Demo mode · simulated data</span>
+    <span class="live"><i class="dot"></i><span id="liveKw">— kW</span></span>
+    <div class="vp"><img class="vlogo" src="assets/logo-3gi.png" alt="3Gi" width="44" height="44"><div class="ku">Vista Power<small>Powered by 3Gi Automation</small></div></div>
+   </div>
+  </div>
+  <div class="navrow">
+   <nav class="tabs" aria-label="Sections">
+    <a href="#cockpit">Cockpit</a><a href="#areas">Production areas</a><a href="#sld">Live SLD</a><a href="#twin">Crusher twin</a><a href="#benchmark">Benchmarking</a><a href="#insights">Insights</a>
+   </nav>
+   <button class="thm" id="thBtn" role="switch" aria-checked="false" aria-label="Dark mode"><span class="tk"><i></i></span><span id="thLab">Light</span></button><button class="btn" id="setBtn" style="min-height:40px;flex:none">Plant settings</button><div class="seg" id="range" role="group" aria-label="Date range">
+    <button data-r="today">Today</button><button data-r="7d">7 days</button><button data-r="mtd" aria-pressed="true">MTD</button>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main>
+<!-- ============ COCKPIT ============ -->
+<style>
+.view{display:none;padding-top:22px;padding-bottom:40px}.view.on{display:block}
+.head{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.saa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-radius:14px;overflow:hidden;margin-bottom:18px;border:1px solid var(--line)}
+.saa a{display:block;text-decoration:none;color:inherit;padding:18px 20px;background:var(--panel)}
+.saa a:nth-child(2){background:var(--panel2)}.saa a:nth-child(3){background:light-dark(#eaf3ec,#15241b)}
+.saa a:hover{filter:brightness(.98)}
+.saa .w{font:700 30px/1 "Barlow Condensed";display:block;margin-bottom:6px}
+.saa a:nth-child(1) .w{color:var(--volt)}.saa a:nth-child(2) .w{color:var(--ore)}.saa a:nth-child(3) .w{color:var(--ok)}
+.saa .q{font-weight:600}.saa .a{font:700 clamp(26px,3vw,36px)/1.1 "Barlow Condensed";margin-top:6px;display:block}
+.kpis{align-items:stretch;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,44%),1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px;position:relative}
+.kpi .k{font-size:14px;color:var(--mute);font-weight:600}
+.kpi .v{font:700 clamp(30px,3vw,38px)/1.05 "Barlow Condensed";margin:4px 0 2px;white-space:nowrap}
+.kpi .v small{font-size:17px;font-weight:600;color:var(--mute);margin-left:3px}
+.kpi .s{font-size:14px;color:var(--mute)}
+.kpi .d{font-size:13px;font-weight:600;white-space:nowrap}.up{color:var(--ore)}.dn{color:var(--ok)}
+.kpi.hot{background:var(--panel2);border-color:var(--sandl)}
+.ib{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--mute);background:var(--bg);color:var(--mute);font:700 13px/1 Georgia,serif;font-style:italic;cursor:pointer;margin-left:6px;vertical-align:1px;padding:0;position:relative}.ib::after{content:'';position:absolute;inset:-10px}.ib:hover,.ib[aria-expanded=true]{background:var(--volt);border-color:var(--volt);color:#fff}
+.kpi{display:flex;flex-direction:column}.kpi .d{margin-top:auto;padding-top:4px}
+.scb{position:absolute;z-index:15;top:calc(100% + 6px);left:0;width:max(100%,340px);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 12px 32px rgba(0,0,0,.14)}
+.kpis .kpi:nth-child(5n+4) .scb,.kpis .kpi:nth-child(5n) .scb{left:auto;right:0}.scb table{font-size:14px}.scb td{padding:5px 4px}.scb td span{display:block;font-size:13px;color:var(--mute)}.scb p{font-size:13px;color:var(--mute);margin:6px 0 0}
+@media(min-width:1100px){.kpis{grid-template-columns:repeat(5,minmax(0,1fr))}.kpis .kpi:last-child{grid-column:span 2}}
+.row2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:4px 0 6px}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.bars .r{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.6em;gap:8px;align-items:center;font-size:14px;padding:5px 0;cursor:pointer}
+.bars .r:hover{color:var(--volt)}
+.bars .t{height:14px;background:var(--line);border-radius:4px;overflow:hidden;display:flex}
+.bars .t i{display:block;height:100%}
+.bars .r b{text-align:right;font-weight:600;white-space:nowrap}
+.gg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gcard{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 10px 12px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.gcard svg{width:100%;max-width:240px;height:auto;display:block}
+.gbig{grid-column:1/-1}.gbig svg{max-width:280px}
+.needle{transform-origin:110px 112px;animation:ndl 1.2s cubic-bezier(.25,1.3,.4,1) both}@keyframes ndl{from{transform:rotate(-90deg)}}
+.gv{font:700 30px/1 "Barlow Condensed";margin-top:2px}.gbig .gv{font-size:38px}.gl{font-size:14px;color:var(--mute);font-weight:600;margin:2px 0 6px}
+.gs{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px}
+
+.ins li{margin:0 0 10px;padding-left:2px}
+.ins{padding-left:18px;margin:6px 0 0}
+@media(max-width:900px){.row2,.row3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.kpi .v{font-size:26px}.kpi{padding:12px}}
+</style>
+<section class="view wrap" id="v-cockpit">
+ <div class="head"><div><h1 id="cTitle">Loading plant data…</h1><p class="mute small" id="cSub" style="margin:6px 0 0"></p></div></div>
+ <div class="kpis" id="kpis"></div>
+ <div id="mapSec">
+ <div class="head" style="margin-top:6px"><div><h2>Digital plant energy map</h2><p class="mute small" style="margin:4px 0 0">Live process flow from feed hopper to stockpiles. Tap any machine for its energy, cost, electrical parameters and actions in the panel below. Equipment layout is indicative, to be validated in the site survey.</p></div>
+</div>
+ <div class="lg"><span><i style="background:var(--ok)"></i>Running on load</span><span><i style="background:var(--idle)"></i>Running idle (no feed)</span><span><i style="background:var(--off)"></i>Stopped</span><span><i style="background:var(--volt)"></i>Live kW</span></div>
+ <div class="pm">
+  <div class="canvas" id="mapBox">
+   <svg class="map" id="procMap" viewBox="0 0 1200 600" role="img" aria-label="Process flow of the JKR crushing and sand plant">
+    <defs>
+     <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#e09a1c"/></linearGradient>
+     <linearGradient id="gSteel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6ebef"/><stop offset="1" stop-color="#8f9ca7"/></linearGradient>
+     <linearGradient id="gSand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4d9a0"/><stop offset="1" stop-color="#cf973f"/></linearGradient>
+     <linearGradient id="gRock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c3beb5"/><stop offset="1" stop-color="#7d776e"/></linearGradient>
+     <linearGradient id="gTx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9fb4c2"/><stop offset=".55" stop-color="#7f97a8"/><stop offset="1" stop-color="#5e7686"/></linearGradient><linearGradient id="gWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9dcf5"/><stop offset="1" stop-color="#3b8fc8"/></linearGradient>
+     <g id="motor"><rect width="34" height="20" rx="4" fill="#2f5f96"/><rect x="2" y="3" width="30" height="3" fill="#5c8ccc"/><rect x="34" y="7" width="6" height="6" fill="#58636d"/></g>
+     <g id="sdot"><circle r="8" fill="#fff"/><circle r="5.5"/></g>
+    </defs>
+    <path d="M0 528 Q300 505 600 520 T1200 510 V600 H0Z" fill="light-dark(#efe5d3,#1e2124)" style="fill:light-dark(#efe5d3,#1e2124)"/>
+    <path d="M0 560 Q400 545 800 556 T1200 548 V600 H0Z" style="fill:light-dark(#e4d5bb,#24282b)"/>
+    <!-- belts -->
+    <g class="node" data-id="conv" id="belts"></g>
+    <text x="262" y="204" class="lb">Conveyor belts</text><text x="262" y="222" class="kv" id="pk-conv">—</text>
+    <!-- hopper -->
+    <g><polygon points="30,62 160,62 128,132 62,132" fill="url(#gSteel)" stroke="#6f7b85"/><g fill="url(#gRock)"><circle cx="60" cy="56" r="11"/><circle cx="84" cy="50" r="14"/><circle cx="110" cy="55" r="12"/><circle cx="133" cy="57" r="9"/></g>
+     <text x="30" y="160" class="lb">ROM feed hopper</text><text x="30" y="177" class="lb">&amp; vibro feeder</text></g>
+    <!-- jaw 1 & 2 -->
+    <g class="node" data-id="jaw1" transform="translate(185,40)"><rect class="hl" x="-12" y="-14" width="160" height="160" rx="10"/>
+     <rect width="112" height="82" rx="6" fill="url(#gBody)" stroke="#9a6a12"/><polygon points="16,8 46,8 50,74 34,74" fill="#3d4247"/><polygon class="swing" points="60,8 92,8 72,74 60,74" fill="#555b61"/>
+     <g class="spin"><circle cx="120" cy="30" r="25" fill="url(#gSteel)" stroke="#5d6770" stroke-width="2"/><path d="M120 7v46M97 30h46M104 14l32 32M136 14l-32 32" stroke="#5d6770" stroke-width="3"/></g>
+     <use href="#motor" x="6" y="88"/><use href="#sdot" id="sd-jaw1" x="0" y="0"/>
+     <text x="0" y="130">Jaw crusher 1</text><text x="0" y="148" class="kv" id="pk-jaw1">—</text></g>
+    <g class="node" data-id="jaw2" transform="translate(185,232)"><rect class="hl" x="-12" y="-14" width="160" height="160" rx="10"/>
+     <rect width="112" height="82" rx="6" fill="url(#gBody)" stroke="#9a6a12"/><polygon points="16,8 46,8 50,74 34,74" fill="#3d4247"/><polygon class="swing" points="60,8 92,8 72,74 60,74" fill="#555b61"/>
+     <g class="spin"><circle cx="120" cy="30" r="25" fill="url(#gSteel)" stroke="#5d6770" stroke-width="2"/><path d="M120 7v46M97 30h46M104 14l32 32M136 14l-32 32" stroke="#5d6770" stroke-width="3"/></g>
+     <use href="#motor" x="6" y="88"/><use href="#sdot" id="sd-jaw2"/>
+     <text x="0" y="130">Jaw crusher 2</text><text x="0" y="148" class="kv" id="pk-jaw2">—</text></g>
+    <!-- cone -->
+    <g class="node" data-id="cone" transform="translate(452,70)"><rect class="hl" x="-14" y="-14" width="160" height="150" rx="10"/>
+     <polygon points="8,96 112,96 100,44 20,44" fill="url(#gBody)" stroke="#9a6a12"/><g class="shake"><polygon points="24,44 60,6 96,44" fill="url(#gSteel)" stroke="#5d6770"/></g><rect x="40" y="0" width="40" height="8" fill="#555b61"/>
+     <use href="#motor" x="98" y="70"/><use href="#sdot" id="sd-cone"/>
+     <text x="0" y="122">Cone crusher</text><text x="0" y="140" class="kv" id="pk-cone">—</text></g>
+    <!-- screen -->
+    <g class="node" data-id="screen" transform="translate(640,40)"><rect class="hl" x="-12" y="-12" width="180" height="110" rx="10"/>
+     <g class="shake"><polygon points="0,36 150,4 160,24 10,56" fill="url(#gSteel)" stroke="#5d6770"/><path d="M8 44 152 13M6 50 154 19" stroke="#5d6770"/></g><path d="M20 56v26M140 28v54" stroke="#6f7b85" stroke-width="5"/>
+     <use href="#sdot" id="sd-screen"/>
+     <text x="0" y="104">Vibrating screens</text><text x="0" y="122" class="kv" id="pk-screen">—</text></g>
+    <text x="548" y="262" class="lb">Oversize return</text>
+    <!-- VSI 1 -->
+    <g class="node" data-id="vsi1a" transform="translate(890,22)"><rect class="hl" x="-40" y="-12" width="190" height="140" rx="10"/>
+     <rect x="16" y="20" width="76" height="72" rx="5" fill="url(#gBody)" stroke="#9a6a12"/><ellipse cx="54" cy="20" rx="38" ry="10" fill="#e8b84a" stroke="#9a6a12"/>
+     <circle cx="54" cy="56" r="24" fill="#3d4247"/><g class="spin"><circle cx="54" cy="56" r="18" fill="url(#gSteel)"/><path d="M54 38v36M36 56h36" stroke="#3d4247" stroke-width="5"/></g>
+     <use href="#motor" x="-36" y="60"/><g class="node" data-id="vsi1b"><use href="#motor" x="98" y="60"/></g>
+     <use href="#sdot" id="sd-vsi1a" x="8" y="8"/>
+     <text x="-30" y="118">VSI 1</text><text x="-30" y="136" class="kv" id="pk-vsi1">—</text><text x="-36" y="56" class="lb">M1</text><text x="102" y="56" class="lb">M2</text></g>
+    <!-- VSI 2 -->
+    <g class="node" data-id="vsi2" transform="translate(890,212)"><rect class="hl" x="-14" y="-12" width="164" height="140" rx="10"/>
+     <rect x="16" y="20" width="76" height="72" rx="5" fill="url(#gBody)" stroke="#9a6a12"/><ellipse cx="54" cy="20" rx="38" ry="10" fill="#e8b84a" stroke="#9a6a12"/>
+     <circle cx="54" cy="56" r="24" fill="#3d4247"/><g class="spin"><circle cx="54" cy="56" r="18" fill="url(#gSteel)"/><path d="M54 38v36M36 56h36" stroke="#3d4247" stroke-width="5"/></g>
+     <use href="#motor" x="98" y="60"/><use href="#sdot" id="sd-vsi2" x="8" y="8"/>
+     <text x="0" y="118">VSI 2</text><text x="0" y="136" class="kv" id="pk-vsi2">—</text></g>
+    <!-- washer -->
+    <g class="node" data-id="wash" transform="translate(1036,118)"><rect class="hl" x="-12" y="-14" width="172" height="150" rx="10"/>
+     <polygon points="0,44 148,44 128,108 20,108" fill="url(#gWater)" opacity=".85" stroke="#2e6f9e"/>
+     <g class="spin" style="animation-duration:4s"><circle cx="104" cy="40" r="32" fill="none" stroke="#5d6770" stroke-width="6"/><path d="M104 8v64M72 40h64M81 17l46 46M127 17l-46 46" stroke="#5d6770" stroke-width="3"/></g>
+     <use href="#sdot" id="sd-wash"/>
+     <text x="0" y="132">Sand washing</text><text x="0" y="150" class="kv" id="pk-wash">—</text></g>
+    <!-- stockpiles -->
+    <g><path d="M560 520 Q605 440 650 520Z" fill="url(#gRock)"/><path d="M640 520 Q690 430 740 520Z" fill="url(#gRock)"/><path d="M720 520 Q765 450 810 520Z" fill="url(#gRock)"/>
+     <text x="582" y="545" class="lb">20 mm</text><text x="668" y="545" class="lb">12 mm</text><text x="748" y="545" class="lb">6 mm</text><text x="610" y="430" class="lb">Aggregates</text></g>
+    <g><path d="M1020 520 Q1075 420 1130 520Z" fill="url(#gSand)"/><path d="M1110 520 Q1150 448 1195 520Z" fill="url(#gSand)"/>
+     <text x="1040" y="545" class="lb">M-Sand</text><text x="1128" y="545" class="lb">P-Sand</text></g>
+    <!-- pumps -->
+    <g class="node" data-id="pump" transform="translate(840,410)"><rect class="hl" x="-12" y="-28" width="190" height="130" rx="10"/>
+     <ellipse cx="80" cy="74" rx="86" ry="20" fill="url(#gWater)"/><use href="#motor" x="18" y="22"/><use href="#motor" x="96" y="22"/><use href="#sdot" id="sd-pump" x="0" y="-12"/>
+     <text x="14" y="10">Water pumps</text><text x="122" y="10" class="kv" id="pk-pump">—</text></g>
+    <!-- aux -->
+    <g class="node" data-id="aux" transform="translate(330,402)"><rect class="hl" x="-12" y="-14" width="190" height="130" rx="10"/>
+     <rect x="0" y="34" width="90" height="56" fill="light-dark(#dfe4e8,#3a4248)" style="fill:light-dark(#dfe4e8,#3a4248)" stroke="#7d8790"/><polygon points="-6,36 45,10 96,36" fill="#7d8790"/><rect x="14" y="50" width="22" height="16" fill="#a9dcf5"/><rect x="52" y="54" width="22" height="36" fill="#5d6770"/>
+     <rect x="108" y="56" width="50" height="30" rx="15" fill="url(#gSteel)" stroke="#5d6770"/><use href="#sdot" id="sd-aux"/>
+     <text x="0" y="112">Auxiliary &amp; utilities</text><text x="0" y="130" class="kv" id="pk-aux">—</text></g>
+    <!-- transformer / incomer -->
+    <g class="node" data-id="main" transform="translate(36,372)"><rect class="hl" x="-12" y="-8" width="224" height="156" rx="10"/>
+     <path d="M0 102h106" stroke="#4b5560" stroke-width="5"/><rect x="18" y="94" width="10" height="6" fill="#4b5560"/><rect x="78" y="94" width="10" height="6" fill="#4b5560"/>
+     <rect x="2" y="40" width="3" height="46" rx="1" fill="url(#gTx)" stroke="#4f6473" stroke-width=".6"/><rect x="6" y="40" width="3" height="46" rx="1" fill="url(#gTx)" stroke="#4f6473" stroke-width=".6"/><rect x="10" y="40" width="3" height="46" rx="1" fill="url(#gTx)" stroke="#4f6473" stroke-width=".6"/><rect x="90" y="40" width="3" height="46" rx="1" fill="url(#gTx)" stroke="#4f6473" stroke-width=".6"/><rect x="94" y="40" width="3" height="46" rx="1" fill="url(#gTx)" stroke="#4f6473" stroke-width=".6"/><rect x="98" y="40" width="3" height="46" rx="1" fill="url(#gTx)" stroke="#4f6473" stroke-width=".6"/><path d="M4 44H16M4 82H16M90 44H102M90 82H102" stroke="#4f6473" stroke-width="2.5"/>
+     <rect x="16" y="32" width="74" height="62" rx="3" fill="url(#gTx)" stroke="#3f5260"/><rect x="12" y="28" width="82" height="6" rx="2" fill="#5f7686"/>
+     <rect x="24" y="48" width="20" height="13" rx="1.5" fill="#e9edf0" stroke="#3f5260" stroke-width=".8"/><path d="M27 52h14M27 55h10M27 58h12" stroke="#7d8790" stroke-width="1"/>
+     <path d="M56 44v40M66 44v40M76 44v40" stroke="#4f6473" stroke-width="1.2" opacity=".6"/>
+     <path d="M84 20V28" stroke="#4f6473" stroke-width="3"/><rect x="62" y="6" width="40" height="15" rx="7.5" fill="url(#gTx)" stroke="#3f5260"/><circle cx="96" cy="13.5" r="3" fill="#e9edf0" stroke="#3f5260" stroke-width=".8"/>
+     <g transform="translate(30,0)"><rect x="-2" y="2" width="4" height="26" fill="#5b3a22"/><ellipse cx="0" cy="6" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><ellipse cx="0" cy="11" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><ellipse cx="0" cy="16" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><ellipse cx="0" cy="21" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><circle cx="0" cy="1" r="2.5" fill="#c9ced3"/></g><g transform="translate(50,0)"><rect x="-2" y="2" width="4" height="26" fill="#5b3a22"/><ellipse cx="0" cy="6" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><ellipse cx="0" cy="11" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><ellipse cx="0" cy="16" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><ellipse cx="0" cy="21" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><circle cx="0" cy="1" r="2.5" fill="#c9ced3"/></g><g transform="translate(70,0)"><rect x="-2" y="2" width="4" height="26" fill="#5b3a22"/><ellipse cx="0" cy="6" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><ellipse cx="0" cy="11" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><ellipse cx="0" cy="16" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><ellipse cx="0" cy="21" rx="6" ry="2.6" fill="#a0522d" stroke="#6e3417" stroke-width=".8"/><circle cx="0" cy="1" r="2.5" fill="#c9ced3"/></g>
+     <path d="M90 66 C106 66 106 54 120 54" fill="none" stroke="#2b2f33" stroke-width="3"/>
+     <rect x="120" y="22" width="76" height="72" rx="4" fill="light-dark(#e9edf0,#3a4248)" style="fill:light-dark(#e9edf0,#3a4248)" stroke="#7d8790"/><rect x="130" y="32" width="24" height="16" fill="#2c3238"/><rect x="162" y="32" width="24" height="16" fill="#2c3238"/><rect x="134" y="58" width="48" height="26" rx="3" fill="#1a66c4"/><text x="158" y="76" text-anchor="middle" style="fill:#fff;font:700 12px Barlow;stroke:none">M1</text>
+     <text x="0" y="122">1600 kVA TX · Incomer</text><text x="0" y="140" class="kv" id="pk-main">—</text></g>
+   </svg>
+  </div>
+  <aside class="panel det" id="det"></aside>
+ </div>
+</div>
+<style>
+.ep{margin-bottom:14px}
+.ephd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.epg{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:18px;margin-top:8px}
+.est{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.est div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.est span{display:block;font-size:13px;color:var(--mute);font-weight:600}.est b{font:700 22px/1.15 "Barlow Condensed";white-space:nowrap}.est em{font-style:normal;font-size:13px;color:var(--mute);display:block}
+#chMain{min-height:340px;cursor:crosshair}
+#chMain .bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{transform:scaleY(0)}}
+#chMain .col:hover .hv,#chMain .col.on .hv{opacity:1}
+.hv{opacity:0;transition:opacity .12s}
+.drill{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.drill .fig{min-height:170px}
+@media(max-width:900px){.epg{grid-template-columns:minmax(0,1fr)}}
+</style>
+ <div class="panel ep">
+  <div class="ephd"><div><h3 id="mainTitle" style="margin:0">Energy and production</h3><p class="small mute" id="mainSub" style="margin:2px 0 0">Hover any day for detail, click it to open its 24 hours.</p></div>
+   <div class="seg" id="mMetric"><button data-k="kwh" aria-pressed="true">Energy &amp; output</button><button data-k="sec">kWh per tonne</button><button data-k="cpt">₹ per tonne</button></div></div>
+  <div class="lg" id="mLeg"></div>
+  <div class="epg"><div class="fig" id="chMain"></div>
+   <div><div class="est" id="mStats"></div>
+    <div class="drill"><h3 id="dayTitle" style="font-size:16px;margin:0">Day drill-down</h3><p class="small mute" id="daySub" style="margin:2px 0 4px"></p><div class="fig" id="chDay"></div></div></div></div>
+ </div>
+ <div class="row3">
+  <div class="panel"><h3>Where the energy goes</h3><p class="small mute" style="margin:0 0 6px">Share of kWh, selected period. Tap a row to open it on the plant map above.</p><div class="bars" id="eqShare"></div></div>
+  <div class="panel"><h3>Health gauges</h3><p class="small mute" style="margin:-4px 0 8px">Black tick marks the target.</p><div class="gg" id="gauges"></div></div>
+  <div class="panel"><h3>What management should know</h3><ol class="ins" id="topIns"></ol><a href="#insights" class="small">All insights</a></div>
+ </div>
+ <div class="panel" style="margin-top:14px"><div class="ephd"><div><h3 style="margin:0" id="costH">Cost of electricity</h3><p class="small mute" id="costSub" style="margin:2px 0 8px">Time-of-day energy charges, demand charge and duty for the selected period.</p></div><button class="btn" id="costEdit">Edit tariff and hours</button></div>
+  <div class="cres" id="cres"></div></div>
+</section>
+
+<!-- ============ PLANT MAP ============ -->
+<style>
+.pm{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.pm .canvas{background:linear-gradient(light-dark(#fffdf8,#14181b),light-dark(#f6f1e7,#191d20));border:1px solid var(--line);border-radius:14px;overflow-x:auto}
+.pm svg.map{display:block;width:100%;min-width:760px;height:auto}
+.map text{font:600 15px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:light-dark(#fffdf8,#15191c);stroke-width:4px}
+.map text.kv{font:700 15px "Barlow Condensed";fill:var(--volt)}.map text.lb{font:500 13px Barlow;fill:var(--mute)}
+.node{cursor:pointer}.node:hover .hl,.node.sel .hl{stroke:var(--volt);stroke-width:3;opacity:1}
+.hl{fill:none;stroke:transparent;stroke-dasharray:5 4;opacity:0}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 1.1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.swing{transform-box:fill-box;transform-origin:50% 0;animation:swing .45s ease-in-out infinite alternate}
+@keyframes swing{from{transform:rotate(-5deg)}to{transform:rotate(4deg)}}
+.shake{animation:shake .18s linear infinite alternate}@keyframes shake{to{transform:translate(1.5px,-1.5px)}}
+.flow{stroke-dasharray:7 11;animation:flow .9s linear infinite}@keyframes flow{to{stroke-dashoffset:-36}}
+.st-idle .spin{animation-duration:3s}.st-idle .swing,.st-idle .shake{animation-play-state:paused}
+.st-off .spin,.st-off .swing,.st-off .shake{animation-play-state:paused}
+.stopped .flow{animation-play-state:paused;opacity:.35}
+.vt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.det{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+.det .hd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.pgrid div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.pgrid span{display:block;font-size:13px;color:var(--mute)}.pgrid b{font:700 19px "Barlow Condensed";white-space:nowrap}
+.det .fig{min-height:160px}
+.det ul{padding-left:18px;margin:6px 0}.det li{margin-bottom:6px;font-size:15px}
+.mini{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:6px 0}
+@media(max-width:1000px){.det{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.det .dc:last-child{grid-column:1/-1}}@media(max-width:640px){.det{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+
+<!-- ============ CRUSHER TWIN ============ -->
+<style>
+.mstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.mstrip>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.mstrip span{font-size:14px;color:var(--mute);font-weight:600}.mstrip b{display:block;font:700 30px/1.1 "Barlow Condensed";white-space:nowrap}
+.prog{height:8px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:4px}.prog i{display:block;height:100%;background:var(--sand)}
+.picks{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.picks button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px}
+.picks button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.picks i{width:9px;height:9px;border-radius:50%}
+.tw{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.twin{background:linear-gradient(light-dark(#fffaf0,#191c1f),light-dark(#f3ead9,#141719));border:1px solid var(--line);border-radius:14px;position:relative;overflow:hidden}
+.twin svg{display:block;width:100%;height:auto}
+.twin .badge{position:absolute;left:14px;top:12px;display:flex;gap:6px;flex-wrap:wrap}
+.fall{animation:fall 1.1s linear infinite}@keyframes fall{from{transform:translateY(-40px);opacity:0}15%{opacity:1}to{transform:translateY(90px);opacity:0}}
+.fly{transform-box:fill-box;animation:fly .9s linear infinite}@keyframes fly{from{transform:translate(0,0);opacity:1}to{transform:translate(var(--dx),var(--dy));opacity:0}}
+.twin.st-idle .fall,.twin.st-idle .fly,.twin.st-off .fall,.twin.st-off .fly{display:none}
+.twin.st-idle .spin{animation-duration:2.6s}.twin.st-off .spin,.twin.st-off .swing,.twin.st-off .shake,.twin.st-idle .swing{animation-play-state:paused}
+.tm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tm div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.tm span{font-size:13px;color:var(--mute);font-weight:600;display:block}.tm b{font:700 26px/1.1 "Barlow Condensed";white-space:nowrap}
+.rings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center;margin-top:10px}
+.rings svg{width:100%;max-width:110px;height:auto}.rings span{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.ribbon{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;margin:8px 0 4px}
+.ribbon button{height:34px;border:0;border-radius:3px;cursor:pointer;padding:0}
+.ribbon button.cur{outline:3px solid var(--ink);outline-offset:1px}
+.rlab{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.sim input[type=range]{width:100%;accent-color:var(--sand);height:44px}
+@media(max-width:900px){.tw{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.tm{grid-template-columns:repeat(2,minmax(0,1fr))}.rings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<!-- ============ PRODUCTION AREAS ============ -->
+<style>
+.cbuild{display:flex;height:46px;border-radius:10px;overflow:hidden;margin:10px 0 8px;border:1px solid var(--line)}
+.cbuild button{border:0;padding:0;cursor:pointer;min-width:2px;color:#fff;font:700 15px "Barlow Condensed";white-space:nowrap;overflow:hidden}
+.cbuild button:hover{filter:brightness(1.08)}
+.cblg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.cblg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.cblg i{width:12px;height:12px;border-radius:3px}
+.atool{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 10px}
+.agrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.ac{text-align:left;cursor:pointer;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px 16px;transition:border-color .15s,transform .15s;font:inherit;color:inherit;width:100%}
+.ac:hover{border-color:var(--volt);transform:translateY(-2px)}
+.ac .row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.ac h3{margin:0;font-size:20px}.ac .eqs{font-size:13px;color:var(--mute)}
+.ac .big{font:700 36px/1 "Barlow Condensed";margin-top:8px;white-space:nowrap}.ac .big small{font-size:16px;color:var(--mute);font-weight:600;margin-left:3px}
+.ac .cpt{font:700 20px "Barlow Condensed";color:var(--ink);margin-left:10px}
+.ac .meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;font-size:13px;color:var(--mute)}
+.ac .meta b{display:block;font:700 17px "Barlow Condensed";color:var(--ink);white-space:nowrap}
+.tbar{position:relative;height:10px;border-radius:5px;background:var(--line);margin:14px 0 4px}
+.tbar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.tbar .mk{position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:var(--ink)}
+.tlab{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.spk{width:100%;height:44px;display:block;margin-top:8px}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.st.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}.st.bad{background:color-mix(in srgb,var(--ore) 14%,transparent);color:var(--ore)}
+.share{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:70px}.share i{display:block;height:100%}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--panel)}
+.adet .fig{min-height:220px}
+@media(max-width:1000px){.agrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.agrid{grid-template-columns:minmax(0,1fr)}}
+.adg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:800px){.adg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view wrap" id="v-areas">
+ <div class="head"><div><h2 id="arTitle">Production areas</h2><p class="mute small" id="arSub" style="margin:4px 0 0"></p></div></div>
+ <div class="panel"><h3 style="margin:0">What one tonne costs in electricity, area by area</h3><p class="small mute" style="margin:2px 0 0" id="cbNote"></p>
+  <div class="cbuild" id="cbuild"></div><div class="cblg" id="cblg"></div></div>
+ <div class="atool"><h3 style="margin:0">Areas</h3><div class="seg" id="arSort"><button data-s="cpt" aria-pressed="true">By cost per tonne</button><button data-s="gap">By gap to target</button><button data-s="kw">By live load</button></div></div>
+ <div class="agrid" id="agrid"></div>
+ <div class="panel"><h3>Area league</h3><div class="scroll"><table id="arTable"></table></div>
+  <p class="small mute" style="margin:8px 0 0">Tonnes handled: crushing, screening and utilities use plant output; VSI and washing use sand output (M-Sand + P-Sand share). Targets are indicative planning bands until JKR's own 90-day baseline is set. Screening, washing, pumps and utilities are estimated from the incomer until they get their own meters.</p></div>
+</section>
+<div class="modal" id="areaM" hidden role="dialog" aria-modal="true" aria-labelledby="amH"><div class="mbox adet"><div class="mhd"><div><h2 id="amH">Area</h2><p class="small mute" id="amSub" style="margin:2px 0 0"></p></div><button class="btn" id="amClose" aria-label="Close area details">✕ Close</button></div><div id="amBody"></div></div></div>
+
+<!-- ============ LIVE SLD ============ -->
+<style>
+.inc{display:grid;grid-template-columns:260px minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:center}
+.inc .gcard{border:0;background:none;padding:0}
+.ibig{font:700 clamp(36px,4vw,50px)/1 "Barlow Condensed";color:var(--volt);white-space:nowrap}.ibig small{font-size:18px;color:var(--mute);font-weight:600;margin-left:4px}
+.itiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.itiles div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mute)}
+.itiles b{display:block;font:700 22px/1.2 "Barlow Condensed";color:var(--ink);white-space:nowrap}
+.hbar{position:relative;height:18px;border-radius:9px;background:var(--line);margin:18px 0 18px}
+.hbar .tri{position:absolute;top:22px;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:10px solid var(--ink);transform:translateX(-7px)}
+.hlg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin:-4px 0 10px}.hlg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.hbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;transition:width .6s}
+.hbar .m{position:absolute;top:-8px;bottom:-8px;width:0;border-left:2px dashed var(--ink)}
+.hbar .m span{position:absolute;left:4px;font-size:12px;color:var(--mute);white-space:nowrap}
+.hbar .m.t span{top:-18px}.hbar .m.b span{bottom:-20px}
+.hbar .m.cd{border-left:3px solid var(--ore)}.hbar .m.cd span{color:var(--ore);font-weight:700}
+.fits{display:grid;gap:6px;margin-top:4px}
+.fits div{display:flex;justify-content:space-between;gap:8px;font-size:14px;border-bottom:1px solid var(--line);padding:5px 0}
+.ldtool{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0 8px}
+.ldtool input[type=search]{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;width:min(300px,100%)}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:14px;min-height:44px;cursor:pointer}.chk input{width:18px;height:18px}
+.src{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.src .box{background:var(--bg);border:1.5px solid var(--volt);border-radius:11px;padding:8px 12px;cursor:pointer}
+.src .box b{display:block;font:700 18px "Barlow Condensed"}.src .box span{font-size:13px;color:var(--mute)}
+.src .arr{flex:0 0 40px;height:3px;background:repeating-linear-gradient(90deg,var(--volt) 0 8px,transparent 8px 14px);background-size:14px 3px;animation:hflow .9s linear infinite}
+@keyframes hflow{to{background-position:14px 0}}
+.busb{height:6px;background:var(--ink);border-radius:3px;margin:12px 0 0;min-width:1180px}
+.sldg{display:grid;grid-template-columns:repeat(7,minmax(160px,1fr));gap:12px;min-width:1180px}
+.fd{position:relative;padding-top:26px}
+.fd::before{content:"";position:absolute;left:22px;top:0;height:26px;width:3px;background:repeating-linear-gradient(var(--volt) 0 7px,transparent 7px 12px);background-size:3px 12px;animation:vflow var(--spd,1.2s) linear infinite}
+.fd.off::before{animation:none;opacity:.3}
+@keyframes vflow{to{background-position:0 12px}}
+.fn{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit}
+.fn:hover{border-color:var(--volt)}.fn.hit{outline:3px solid var(--sand);outline-offset:1px}
+.fn .r{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.fn .id{font-size:13px;font-weight:700;color:var(--volt)}.fn .nm{font-weight:700;font-size:15px;line-height:1.2;margin:2px 0}
+.fn .kw{font:700 24px "Barlow Condensed";white-space:nowrap}.fn .sub{font-size:13px;color:var(--mute)}
+.fn .lb{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}.fn .lb i{display:block;height:100%;transition:width .6s}
+.fn .p3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:6px;font-size:12px;color:var(--mute)}.fn .p3 b{display:block;font:700 14px "Barlow Condensed";color:var(--ink)}
+.kids{margin:8px 0 0 12px;border-left:2px dashed var(--line);padding-left:8px;display:grid;gap:6px}
+.kids .fn{padding:7px 9px}.kids .fn .kw{font-size:18px}
+@media(max-width:1000px){.inc{grid-template-columns:200px minmax(0,1fr)}.inc>div:last-child{grid-column:1/-1}}
+@media(max-width:640px){.inc{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view wrap" id="v-sld">
+ <div class="head"><div><h2 id="sdTitle">Live single-line diagram</h2><p class="mute small" id="sdSub" style="margin:4px 0 0"></p></div></div>
+ <div class="panel inc">
+  <div id="sdGauge"></div>
+  <div><span class="small mute" style="font-weight:600">Live demand at M1 incomer</span><div class="ibig" id="sdKva">—</div><div class="itiles" id="sdTiles"></div></div>
+  <div><h3 style="margin:0">Contract demand headroom</h3><div class="hbar" id="sdBar"></div><div class="hlg" id="sdLg"></div><p class="small" id="sdNote" style="margin:0 0 8px"></p><h3 style="font-size:16px;margin:10px 0 2px">Can we add load at today's peak?</h3><div class="fits" id="sdFits"></div></div>
+ </div>
+ <div class="panel" style="margin-top:14px"><h3 style="margin:0">Demand through today against contract</h3><div class="lg"><span><i style="background:var(--volt);height:3px"></i>kVA, hourly peak</span><span><i style="background:var(--ore);height:3px"></i>Contract demand</span><span><i style="background:#e0a100;height:3px"></i>85% alarm</span></div><div class="fig" id="sdProf" style="min-height:240px"></div></div>
+ <div class="ldtool"><h3 style="margin:0 auto 0 0">Feeders, live</h3><input type="search" id="sdFind" placeholder="Find meter or machine" aria-label="Find meter or machine"><label class="chk"><input type="checkbox" id="sdKids" checked> Show estimated loads under residual</label></div>
+ <div class="panel scroll"><div class="src" id="sdSrc"></div><div class="busb"></div><div class="sldg" id="sdGrid"></div></div>
+ <p class="small mute">Meters M1–M7 as per the JKR SLD (CT ratios for M5 and M6 to be confirmed). Residual loads are M1 minus M2–M7, split by connected load until they get their own meters. Tap any feeder for its live readings and trend.</p>
+</section>
+<div class="modal" id="fdM" hidden role="dialog" aria-modal="true" aria-labelledby="fmH"><div class="mbox adet" style="max-width:860px"><div class="mhd"><div><h2 id="fmH">Feeder</h2><p class="small mute" id="fmSub" style="margin:2px 0 0"></p></div><button class="btn" id="fmClose" aria-label="Close feeder details">✕ Close</button></div><div id="fmBody"></div></div></div>
+
+<section class="view wrap" id="v-twin">
+ <div class="head"><div><h2>Crusher digital twin and mine productivity</h2><p class="mute small" style="margin:4px 0 0">Each crusher's motor signature turned into throughput, load and productivity. Throughput is estimated from power until the weighbridge or production system is connected.</p></div></div>
+ <div class="mstrip" id="mstrip"></div>
+ <div class="picks" id="picks"></div>
+ <div class="tw">
+  <div class="twin" id="twinBox"><div class="badge" id="twinBadge"></div><svg id="twinSvg" viewBox="0 0 640 400"></svg></div>
+  <div class="panel"><h3 id="twinName">—</h3><div class="tm" id="twinM"></div>
+   <div class="rings" id="rings"></div>
+   <p class="small mute" style="margin:8px 0 0">Crusher productivity index = availability × utilisation × performance (today).</p></div>
+ </div>
+ <div class="row2">
+  <div class="panel"><h3>Scrub the day</h3><p class="small mute" style="margin:0">Each block is one hour today. Tap an hour to replay the twin at that moment.</p>
+   <div class="ribbon" id="ribbon"></div><div class="rlab"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+   <div class="lg" style="margin-top:8px"><span><i style="background:var(--ok)"></i>Crushing</span><span><i style="background:var(--idle)"></i>Idle running</span><span><i style="background:var(--line)"></i>Stopped</span></div>
+   <h3 style="margin-top:14px">Throughput, last 24 hours</h3><div class="fig" id="chTph" style="min-height:200px"></div></div>
+  <div class="panel sim"><h3>Feed-rate what-if</h3><p class="small mute" style="margin:0 0 4px">Energy per tonne falls as the crusher is fed closer to capacity, then rises again when it chokes. Slide to test a feed rate.</p>
+   <label for="feed" class="small"><b id="feedLab">Feed 90% of rated</b></label><input type="range" id="feed" min="40" max="110" value="90">
+   <div class="fig" id="chCurve" style="min-height:210px"></div><p id="feedOut" style="margin:6px 0 0;font-weight:600"></p></div>
+ </div>
+</section>
+
+<!-- ============ BENCHMARK ============ -->
+<style>
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:right}
+th{font-size:13px;color:var(--mute);font-weight:600}th:first-child,td:first-child{text-align:left}
+td.w{text-align:left}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+.bm .r{display:grid;grid-template-columns:9em minmax(0,1fr) 5.5em;gap:10px;align-items:center;padding:7px 0;font-size:14px}
+.bm .trk{position:relative;height:18px;background:var(--line);border-radius:4px}
+.bm .band{position:absolute;top:0;bottom:0;background:light-dark(#cfe8d8,#1f4a31);border-radius:4px}
+.bm .mk{position:absolute;top:-4px;width:4px;height:26px;border-radius:2px;background:var(--ink)}
+.bm b{text-align:right;white-space:nowrap}
+</style>
+<section class="view wrap" id="v-benchmark">
+ <div class="head"><div><h2 id="bmTitle">Production and energy benchmarking</h2><p class="mute small" style="margin:4px 0 0">Production figures are simulated now and are structured for the weighbridge or production management API.</p></div>
+  <div class="seg" id="per"><button data-p="d" aria-pressed="true">Daily</button><button data-p="w">Weekly</button><button data-p="m">Monthly</button></div></div>
+ <div class="row2">
+  <div class="panel"><h3 id="scTitle">Energy versus production</h3><div class="lg"><span><i style="background:var(--volt);border-radius:50%"></i>Working day</span><span><i style="background:var(--off);border-radius:50%"></i>Sunday or holiday</span></div><div class="fig" id="chScatter"></div></div>
+  <div class="panel"><h3>Period comparison</h3><div class="scroll"><table id="perT"></table></div></div>
+ </div>
+ <div class="row3">
+  <div class="panel"><h3>Energy per tonne by shift</h3><div class="fig" id="chShift" style="min-height:240px"></div></div>
+  <div class="panel"><h3>Equipment cost contribution</h3><div class="bars" id="eqCost"></div></div>
+  <div class="panel"><h3>Actual versus benchmark, kWh per tonne</h3><div class="bm" id="bench"></div><p class="small mute" style="margin:6px 0 0">Green band is an indicative planning range for VSI-based M-Sand plants; replace with JKR's own 90-day baseline.</p></div>
+ </div>
+ <div class="panel"><h3>Product-wise energy costing</h3><p class="small mute" style="margin:0 0 6px">Energy allocated by process route: aggregates stop at screening; M-Sand adds VSI and washing; P-Sand takes a second VSI pass and finer washing. Allocation is estimated.</p><div class="scroll"><table id="prodT"></table></div></div>
+</section>
+
+<!-- ============ INSIGHTS ============ -->
+<style>
+.fl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.fl button{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;font-size:14px}
+.fl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.insl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.insc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.insc q{display:block;font:600 21px/1.25 "Barlow Condensed";quotes:none;margin:6px 0}
+.insc p{margin:0;font-size:15px;color:var(--mute)}
+</style>
+<section class="view wrap" id="v-insights">
+ <div class="head"><div><h2>Intelligent insights</h2><p class="mute small" style="margin:4px 0 0">Electrical data turned into plain business statements. Each says whether it is a measured finding or an estimated saving.</p></div></div>
+ <div class="fl" id="insF"><button data-f="all" aria-pressed="true">All</button><button data-f="Measured">Measured</button><button data-f="Estimated">Estimated</button><button data-f="cost">Cost</button><button data-f="prod">Production</button></div>
+ <div class="insl" id="insL"></div>
+</section>
+
+
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);padding:18px 0 40px}
+footer details{margin-top:10px}footer summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+footer textarea{width:100%;min-height:260px;font:14px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel)}
+</style>
+<style>
+.fbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;padding:16px 0 14px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.fbrand{display:flex;align-items:center;gap:10px}.fbrand b{font:700 18px/1.1 "Barlow Condensed";display:block}.fbrand span{font-size:13px;color:var(--mute)}.fbrand .vpm{color:#fff;font:700 17px/1 "Barlow Condensed"}
+.fcon{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px;font-weight:600}
+.fcon a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:7px;min-height:44px}.fcon a:hover{color:var(--volt)}
+.fcon svg{width:18px;height:18px;flex:none;color:var(--volt)}
+.copy{font-size:13px;color:var(--mute);margin:10px 0 0}
+</style>
+<footer class="wrap">
+ <div class="fbar">
+  <div class="fbrand"><img class="vlogo" src="assets/logo-3gi.png" alt="3Gi" width="44" height="44"><div><b>3Gi Vista Power</b><span>Powered by 3Gi Automation</span></div></div>
+  <div class="fcon">
+   <a href="mailto:business@3gi.co.in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>business@3gi.co.in</a>
+   <a href="tel:+919217300662"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>+91 92173 00662</a>
+   <a href="https://3gi.co.in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>3gi.co.in</a>
+  </div>
+ </div>
+ <p class="small mute" style="margin:0">All figures are simulated for demonstration from the JKR single-line diagram (1600 kVA, 11 kV/440 V, 7 meters). Tariff, contract demand and product split are assumptions until JKR's bills, production data and site survey are received. Grid emission factor 0.71 kg CO₂/kWh assumed.</p>
+<style>
+body.mopen{overflow:hidden}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(20,22,24,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 16px;overflow-y:auto}
+.modal[hidden]{display:none}
+.mbox{background:var(--bg);color:var(--ink);border-radius:16px;max-width:1120px;width:100%;padding:20px clamp(16px,3vw,28px) 24px;box-shadow:0 20px 60px rgba(0,0,0,.25);animation:mup .25s ease-out}
+@keyframes mup{from{transform:translateY(16px);opacity:0}}
+.mhd{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-20px;background:var(--bg);padding:6px 0;z-index:1}
+.sform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:8px 0 12px}
+.sform fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0;background:var(--panel);display:grid;gap:10px;align-content:start}
+.sform legend{font-weight:700;padding:0 6px}
+.sform label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.sform .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.sform input,.sform select{font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);width:100%}
+.sform .hint{font-size:13px;color:var(--mute);font-weight:400}
+.cres{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}
+.cres .big{background:light-dark(#eaf3ec,#15241b);border-radius:12px;padding:14px}
+.cres .big b{display:block;font:700 34px/1.1 "Barlow Condensed"}
+@media(max-width:900px){.sform,.cres{grid-template-columns:minmax(0,1fr)}}
+</style>
+ <div class="modal" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="setH"><div class="mbox"><div class="mhd"><h2 id="setH">Plant settings</h2><button class="btn" id="setClose" aria-label="Close plant settings">✕ Close</button></div>
+  <p class="small mute" style="margin:4px 0 0">Enter JKR's operating pattern, production and tariff. Apply rebuilds every chart, KPI and saving, including the Cost of electricity panel on the Cockpit. ToD slots and rates below are placeholders: set them from JKR's bill or the current tariff order.</p>
+  <form class="sform" id="sform">
+   <fieldset><legend>Operating hours</legend>
+    <div class="two"><label for="opA1">Shift A starts<input type="number" id="opA1" min="0" max="23"></label><label for="opA2">Shift A ends<input type="number" id="opA2" min="1" max="24"></label></div>
+    <div class="two"><label for="opB1">Shift B starts<input type="number" id="opB1" min="0" max="23"></label><label for="opB2">Shift B ends<input type="number" id="opB2" min="1" max="24"></label></div>
+    <label for="opBr">Break hours (no production)<input type="text" id="opBr" inputmode="numeric"><span class="hint">Hours of the day, comma separated, e.g. 12, 19</span></label>
+    <label for="opOff">Weekly off day<select id="opOff"><option value="-1">None</option><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label>
+    <p class="hint" id="opHrs" style="margin:0"></p>
+   </fieldset>
+   <fieldset><legend>Production</legend>
+    <label for="prQty">Average production per working day (tonnes)<input type="number" id="prQty" min="100" step="10"></label>
+    <div class="two"><label for="prM">M-Sand %<input type="number" id="prM" min="0" max="100"></label><label for="prP">P-Sand %<input type="number" id="prP" min="0" max="100"></label></div>
+    <p class="hint" id="prOut" style="margin:0"></p>
+   </fieldset>
+   <fieldset><legend>Tariff with time of day (ToD)</legend>
+    <div class="two"><label for="trE">Energy rate ₹/kWh<input type="number" id="trE" step="0.05" min="0"></label><label for="trD">Demand ₹/kVA/month<input type="number" id="trD" step="5" min="0"></label></div>
+    <div class="two"><label for="trCD">Contract demand kVA<input type="number" id="trCD" step="10" min="10"></label><label for="trTax">Electricity duty %<input type="number" id="trTax" step="0.5" min="0"></label></div>
+    <div class="two"><label for="tdP">Peak hours<input type="text" id="tdP"></label><label for="tdPA">Peak surcharge ₹/kWh<input type="number" id="tdPA" step="0.05"></label></div>
+    <div class="two"><label for="tdO">Off-peak hours<input type="text" id="tdO"></label><label for="tdOA">Off-peak rebate ₹/kWh<input type="number" id="tdOA" step="0.05"></label></div>
+    <span class="hint">Hours as ranges, e.g. 6-10, 18-22. Ranges can cross midnight (22-6).</span>
+   </fieldset>
+  </form>
+  <div class="acts"><button class="btn pri" id="setApply">Apply and recalculate</button><button class="btn" id="cfgReset">Restore JKR defaults</button><span class="small" id="cfgMsg" role="status"></span></div>
+  <details style="margin-top:12px"><summary>Advanced: equipment configuration (JSON)</summary>
+   <p class="small mute">The dashboard is a reusable template: edit this JSON for another crushing or mineral plant and apply. Meter data from EMS 1.0 APIs replaces the simulation in production.</p>
+   <textarea id="cfgTxt" spellcheck="false" aria-label="Plant configuration JSON"></textarea>
+   <div class="acts" style="margin-top:8px"><button class="btn pri" id="cfgApply">Apply JSON</button></div>
+  </details>
+ </div></div>
+ <p class="copy">© 2026 3Gi Automation. All rights reserved. 3Gi Vista is a product of 3Gi Automation. Dashboard prepared for JKR M-Sand Units.</p>
+</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>(+n).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
+const inr=n=>{const a=Math.abs(n),s=n<0?'−':'';return s+'₹'+(a>=1e7?fmt(a/1e7,2)+' Cr':a>=1e5?fmt(a/1e5,2)+' L':fmt(a))};
+const sh=v=>v>=1e5?fmt(v/1e5,1)+'L':v>=1e3?fmt(v/1e3,v>=1e4?0:1)+'k':fmt(v,v<10&&v%1?1:0);
+const nice=m=>{if(m<=0)return 1;const p=10**Math.floor(Math.log10(m)),f=m/p;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const css=v=>`var(--${v})`;
+
+const DEF={plant:'JKR M-Sand Units',txKVA:1600,cd:1000,energyRate:7.30,demandRate:350,tax:0.09,co2:0.71,ratedTPH:185,
+ shifts:{A:[7,15],B:[15,23]},breaks:[12,19],warmup:6,overrun:23,offDay:0,
+ tod:{peak:[[6,10],[18,22]],peakAdd:1.00,off:[[22,6]],offAdd:-1.00},
+ product:{'M-Sand':.55,'P-Sand':.15,'Aggregates':.30},
+ eq:[
+ {id:'jaw1',name:'Jaw crusher 1',short:'Jaw 1',meter:'M2',ct:'250/5A',kw:110,lf:.72,idle:.28,role:'crusher',stage:'Primary',share:.56,rtph:110},
+ {id:'jaw2',name:'Jaw crusher 2',short:'Jaw 2',meter:'M3',ct:'250/5A',kw:110,lf:.56,idle:.28,role:'crusher',stage:'Primary',share:.44,rtph:110},
+ {id:'cone',name:'Cone crusher',short:'Cone',meter:'M4',ct:'300/5A',kw:160,lf:.78,idle:.28,role:'crusher',stage:'Secondary',share:1.1,rtph:230},
+ {id:'vsi1a',name:'VSI 1 · motor 1',short:'VSI 1 M1',meter:'M5',ct:'to confirm',kw:132,lf:.80,idle:.29,role:'crusher',stage:'Tertiary',share:.21,rtph:48},
+ {id:'vsi1b',name:'VSI 1 · motor 2',short:'VSI 1 M2',meter:'M6',ct:'to confirm',kw:132,lf:.79,idle:.29,role:'crusher',stage:'Tertiary',share:.21,rtph:48},
+ {id:'vsi2',name:'VSI 2 motor',short:'VSI 2',meter:'M7',ct:'300/5A',kw:160,lf:.74,idle:.28,role:'crusher',stage:'Tertiary',share:.40,rtph:90,drift:.12},
+ {id:'screen',name:'Vibrating screens',short:'Screens',meter:'M1 residual',kw:66,lf:.85,idle:.62,role:'material',stage:'Screening'},
+ {id:'conv',name:'Conveyor belts',short:'Conveyors',meter:'M1 residual',kw:75,lf:.72,idle:.58,role:'material',stage:'Conveying'},
+ {id:'wash',name:'Sand washing system',short:'Washing',meter:'M1 residual',kw:45,lf:.82,idle:.66,role:'material',stage:'Washing'},
+ {id:'pump',name:'Water pumps',short:'Pumps',meter:'M1 residual',kw:60,lf:.85,idle:.85,night:.5,role:'utility',stage:'Water'},
+ {id:'aux',name:'Auxiliary & utilities',short:'Auxiliary',meter:'M1 residual',kw:40,lf:.8,idle:.8,night:.42,role:'utility',stage:'Utilities'}]};
+const BENCH={Primary:[.7,1.0],Secondary:[.6,1.0],Tertiary:[1.7,2.3],'Screens & conveyors':[.5,.8],'Washing & water':[.45,.75],Utilities:[.08,.18],Plant:[4.2,5.2]};
+const PAL=['#1a66c4','#5b8fd6','#2f8f9e','#c98a22','#e0a640','#e0531a','#7d8a96','#a3adb6','#4f9fd1','#3b8fc8','#9b7bb8'];
+let cfg=JSON.parse(JSON.stringify(DEF));
+let D=[],A30,R,OPP,live={},range='mtd',sel='jaw1',twinSel='jaw1',twinHour=null,mapMode='proc',per='d',insF='all',roi=null;
+
+/* ---------- simulation (replace with EMS 1.0 API) ---------- */
+function simulate(){
+ let seed=20261210;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,nz=()=>(rnd()+rnd()+rnd()-1.5)/1.5;
+ const now=new Date(),nowH=now.getHours();D=[];
+ for(let k=29;k>=0;k--){
+  const dt=new Date(now.getFullYear(),now.getMonth(),now.getDate()-k),di=29-k,off=dt.getDay()===cfg.offDay,today=k===0;
+  const down=!off&&rnd()<.3?9+Math.floor(rnd()*12):-1;const hrs=[];
+  for(let h=0;h<24;h++){
+   if(today&&h>nowH)break;
+   const sh=h>=cfg.shifts.A[0]&&h<cfg.shifts.A[1]?'A':h>=cfg.shifts.B[0]&&h<cfg.shifts.B[1]?'B':'C';
+   let mode='night';
+   if(!off){if(sh!=='C')mode=(cfg.breaks.includes(h)||h===down)?'warm':'prod';else if(h===cfg.warmup)mode='warm';else if(h===cfg.overrun)mode='over'}
+   const tph=mode==='prod'?cfg.ratedTPH*.92*(1+.06*nz())*(sh==='B'?.93:1):0;
+   const kw={},st={};let tot=0,kva=0;
+   cfg.eq.forEach(q=>{let v=0,s='off',pf=.95;
+    if(mode==='prod'){v=q.kw*q.lf*(1+(q.drift||0)*di/29)*(1+.05*nz());s='load'}
+    else if(mode==='warm'){if(q.role==='utility'){v=q.kw*q.lf*(1+.04*nz());s='idle';pf=.86}else{v=q.kw*q.idle*(1+.05*nz());s='idle';pf=.72}}
+    else if(mode==='over'){if(q.role==='material'){v=q.kw*q.idle*(1+.05*nz());s='idle';pf=.74}else if(q.role==='utility'){v=q.kw*q.lf;s='idle';pf=.86}}
+    else if(q.role==='utility'){v=q.kw*(q.night||0)*(1+.08*nz());s=v>0?'idle':'off';pf=.84}
+    v=Math.max(0,v);kw[q.id]=v;st[q.id]=s;tot+=v;kva+=v/pf});
+   hrs.push({h,sh,mode,tph,kw,st,tot,kva,pf:tot/kva||0});
+  }
+  const md=Math.max(0,...hrs.map(x=>x.kva*(x.h===cfg.shifts.A[0]?1.13+.03*nz():1.03)));
+  const plat=Math.max(0,...hrs.filter(x=>x.h!==cfg.shifts.A[0]).map(x=>x.kva*1.03));
+  D.push({dt,di,off,today,hrs,md,plat});
+ }
+}
+const inR=(h,[a,b])=>a<b?h>=a&&h<b:a>b?h>=a||h<b:false;
+function todZone(h){const T=cfg.tod;if(!T)return 'normal';if((T.peak||[]).some(r=>inR(h,r)))return 'peak';if((T.off||[]).some(r=>inR(h,r)))return 'off';return 'normal'}
+function agg(ds){
+ const r={tz:{normal:0,peak:0,off:0},n:ds.length,ds,kwh:0,t:0,non:0,kva:0,md:0,plat:0,mdDays:0,idleCr:0,night:0,over:0,prodH:0,byEq:{},bySh:{A:{k:0,t:0,non:0},B:{k:0,t:0,non:0},C:{k:0,t:0,non:0}}};
+ cfg.eq.forEach(q=>r.byEq[q.id]={k:0,lk:0,lh:0,ih:0,ik:0});
+ ds.forEach(d=>{r.md=Math.max(r.md,d.md);r.plat=Math.max(r.plat,d.plat);if(d.md>cfg.cd)r.mdDays++;
+  d.hrs.forEach(h=>{r.tz[todZone(h.h)]+=h.tot;r.t+=h.tph;r.bySh[h.sh].t+=h.tph;r.kva+=h.kva;if(h.tph)r.prodH++;
+   cfg.eq.forEach(q=>{const k=h.kw[q.id],e=r.byEq[q.id];e.k+=k;r.kwh+=k;r.bySh[h.sh].k+=k;
+    if(h.st[q.id]==='load'){e.lh++;e.lk+=k}else if(k>0){e.ih++;e.ik+=k;r.non+=k;r.bySh[h.sh].non+=k;
+     if(h.mode==='warm'&&q.role!=='utility')r.idleCr+=k;else if(h.mode==='over')r.over+=k;else r.night+=k}})})});
+ const T=cfg.tod||{peakAdd:0,offAdd:0},E=r.tz.normal*cfg.energyRate+r.tz.peak*(cfg.energyRate+(+T.peakAdd||0))+r.tz.off*(cfg.energyRate+(+T.offAdd||0)),dem=cfg.demandRate*Math.max(r.md,.85*cfg.cd)*r.n/30,pen=r.md>cfg.cd?(r.md-cfg.cd)*cfg.demandRate*r.n/30:0;
+ r.energyCost=E;r.demCost=dem;r.pen=pen;r.cost=(E+dem+pen)*(1+cfg.tax);r.rate=r.cost/(r.kwh||1);
+ r.sec=r.t?r.kwh/r.t:0;r.cpt=r.t?r.cost/r.t:0;r.pf=r.kwh/(r.kva||1);r.co2=r.kwh*cfg.co2/1000;r.nonP=r.non/(r.kwh||1);r.mdU=r.md/cfg.cd;
+ return r;
+}
+function rangeDays(rg){const n=D.length;if(rg==='today')return D.slice(-1);if(rg==='7d')return D.slice(-7);if(rg==='mtd'){const m=D[n-1].dt.getMonth();return D.filter(d=>d.dt.getMonth()===m)}return D}
+function prevDays(rg){const cur=rangeDays(rg),n=D.length,len=cur.length;if(rg==='30d'||n-len-len<0)return null;return D.slice(n-2*len,n-len)}
+
+/* ---------- opportunities ---------- */
+function opportunities(){
+ const a=A30,m=30/a.n,rate=cfg.energyRate*(1+cfg.tax),eq=id=>cfg.eq.find(q=>q.id===id);
+ const wk=(ds,id)=>{const x=agg(ds);return x.byEq[id]?x.byEq[id].k/(x.t||1):0};
+ const L=[];
+ L.push({id:'idle',kind:'Measured',cat:'Idle running',title:'Crushers and screens running without feed',eqs:['jaw1','jaw2','cone','vsi1a','vsi1b','vsi2','screen','conv','wash'],kwh:a.idleCr*m,avoid:.6,
+  what:`${fmt(a.idleCr*m)} kWh a month is drawn while crushers turn empty at start-up, lunch, dinner and breakdown waits.`,act:'Interlock crusher start with the feeder; auto-stop any crusher after 10 minutes at no-load current. Stop, not idle, through breaks.'});
+ L.push({id:'night',kind:'Measured',cat:'Non-production hours',title:'Power drawn in non-production hours and on Sundays',eqs:['pump','aux'],kwh:a.night*m,avoid:.4,
+  what:`${fmt(a.night*m)} kWh a month is consumed with zero output, mostly water pumps, yard lighting and the compressor.`,act:'Schedule pumps on pond level and timer; switch off compressor and yard lights on Sundays; set a night base-load alarm.'});
+ L.push({id:'over',kind:'Measured',cat:'Overrun',title:'Conveyors, screens and washer run on after the crushers stop',eqs:['conv','screen','wash'],kwh:a.over*m,avoid:.8,
+  what:`${fmt(a.over*m)} kWh a month is used in the hour after shift B, with belts running empty.`,act:'Sequential stop: crusher, then belts after 5 minutes of no-load current, then screens and washer.'});
+ const red=Math.max(0,a.md-a.plat),penK=Math.max(0,a.md-cfg.cd);
+ L.push({id:'md',kind:'Estimated',cat:'Maximum demand',title:`Demand spike at ${cfg.shifts.A[0]}:00 start-up (peak ${fmt(a.md)} kVA vs ${fmt(cfg.cd)} kVA contract)`,eqs:['main'],money:(red+penK)*cfg.demandRate*(1+cfg.tax),
+  what:`All crushers start together at ${cfg.shifts.A[0]}:00. Peak exceeded contract demand on ${a.mdDays} of ${a.n} days.`,act:'Stagger crusher starts by 3 to 5 minutes (jaws, cone, then VSIs); set an MD alarm at 95% of contract demand.',basis:`${fmt(red)} kVA avoidable spike plus excess penalty`});
+ L.push({id:'pf',kind:'Estimated',cat:'Power factor',title:`Power factor falls to about 0.72 when motors idle (period average ${a.pf.toFixed(2)})`,eqs:['main'],money:a.energyCost*m*.008*(1+cfg.tax),
+  what:'Lightly loaded motors drag power factor down, raising kVA demand and any PF penalty.',act:'Tune the APFC panel for 0.98 or better; add fixed capacitors at the VSI motors.',basis:'about 0.8% of energy charges'});
+ const j1=a.byEq.jaw1,j2=a.byEq.jaw2,l1=j1.lk/(j1.lh||1)/eq('jaw1').kw,l2=j2.lk/(j2.lh||1)/eq('jaw2').kw;
+ L.push({id:'jaw2',kind:'Estimated',cat:'Motor loading',title:`Jaw crusher 2 under-loaded (${fmt(l2*100)}% vs ${fmt(l1*100)}% on Jaw 1)`,eqs:['jaw2'],kwh:j2.k*m*.08,avoid:1,
+  what:'Uneven feed split leaves Jaw 2 lightly loaded, so it spends more energy per tonne.',act:'Balance the feeder split or set Jaw 2 closed-side setting to match Jaw 1; review feeder speed by shift.',basis:'8% of Jaw 2 energy'});
+ const w0=wk(D.slice(0,7),'vsi2'),w1=wk(D.slice(-7),'vsi2'),t7=agg(D.slice(-7)).t;
+ L.push({id:'vsi2',kind:'Measured',cat:'Wear trend',title:`VSI 2 energy per tonne up ${fmt((w1/w0-1)*100)}% over the month`,eqs:['vsi2'],kwh:Math.max(0,(w1-w0))*t7*30/7,avoid:.8,
+  what:`VSI 2 rose from ${w0.toFixed(2)} to ${w1.toFixed(2)} kWh per plant tonne, a typical sign of worn rotor tips, anvils or a choked feed tube.`,act:'Inspect rotor tips and anvil ring at the next stop; check feed-tube wear and rotor speed.'});
+ const sA=a.bySh.A.k/(a.bySh.A.t||1),sB=a.bySh.B.k/(a.bySh.B.t||1);
+ L.push({id:'shift',kind:'Estimated',cat:'Shift efficiency',title:`Shift B uses ${fmt((sB/sA-1)*100)}% more energy per tonne than Shift A`,eqs:['main'],kwh:Math.max(0,sB-sA)*a.bySh.B.t*m,avoid:.5,
+  what:`Shift A runs at ${sA.toFixed(2)} kWh/t, Shift B at ${sB.toFixed(2)} kWh/t, mostly from lower feed rates.`,act:'Share the shift energy scorecard daily; set a target feed rate per shift and review with supervisors.',basis:'50% of the gap recoverable'});
+ L.forEach(o=>{if(o.money==null)o.money=o.kwh*o.avoid*rate;if(o.kwh==null)o.kwh=o.money/rate});
+ return L.sort((x,y)=>y.money-x.money);
+}
+function scoreParts(a){const cl=v=>Math.max(0,Math.min(1,v)),cr=cfg.eq.filter(q=>q.role==='crusher');let lf=0;cr.forEach(q=>{const e=a.byEq[q.id];lf+=e.lk/(e.lh||1)/q.kw});lf/=cr.length||1;
+ return [{n:'Energy per tonne',w:40,p:cl((6.5-a.sec)/(6.5-4.2))*40,v:a.sec.toFixed(2)+' kWh/t',r:'Full marks at 4.2 kWh/t or less, zero at 6.5'},
+ {n:'Non-productive share',w:20,p:cl(1-a.nonP/.2)*20,v:fmt(a.nonP*100,1)+'%',r:'Full marks at 0%, zero at 20% or more'},
+ {n:'Power factor',w:15,p:cl((a.pf-.85)/.14)*15,v:a.pf.toFixed(3),r:'Full marks at 0.99, zero at 0.85'},
+ {n:'Max demand vs contract',w:15,p:cl((1.1-a.mdU)/.3)*15,v:fmt(a.mdU*100)+'%',r:'Full marks at 80% or less, zero at 110%'},
+ {n:'Crusher motor loading',w:10,p:cl((lf-.5)/.35)*10,v:fmt(lf*100)+'%',r:'Full marks at 85% average load, zero at 50%'}]}
+function score(a){return Math.round(scoreParts(a).reduce((s,x)=>s+x.p,0))}
+
+/* ---------- chart helpers ---------- */
+const RO=new ResizeObserver(es=>es.forEach(e=>e.target._draw&&e.target._draw()));
+function mount(el,fn){el._draw=fn;RO.observe(el);fn()}
+function combo(el,o){mount(el,()=>{const W=el.clientWidth,H=el.clientHeight;if(W<20)return;const sm=W<520,m={l:sm?38:50,r:o.line?(sm?38:50):10,t:12,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,n=o.labels.length,cw=iw/n;
+ const tot=o.labels.map((_,i)=>o.bars.reduce((s,b)=>s+b.v[i],0)),bm=nice(Math.max(...tot,...(o.line2?o.line2.v:[]),1)*1.05),lm=o.line?nice(Math.max(...o.line.v,1)*1.08):1,y=v=>m.t+ih-v/bm*ih,y2=v=>m.t+ih-v/lm*ih;let g='';
+ for(let k=0;k<=4;k++){const yy=y(bm*k/4);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" class="grid"/><text x="${m.l-6}" y="${yy+4}" text-anchor="end">${sh(bm*k/4)}</text>`;if(o.line)g+=`<text x="${W-m.r+6}" y="${yy+4}" style="fill:${o.line.color}">${sh(lm*k/4)}</text>`}
+ const step=Math.ceil(n/Math.max(2,Math.floor(iw/(sm?46:64))));
+ o.labels.forEach((l,i)=>{let acc=0;const x=m.l+i*cw+cw*.15,bw=Math.max(1,cw*.7);o.bars.forEach(b=>{const v=b.v[i];if(v>0)g+=`<rect x="${x}" y="${y(acc+v)}" width="${bw}" height="${y(acc)-y(acc+v)}" fill="${b.color}" rx="1.5"/>`;acc+=v});
+  if(i%step===0)g+=`<text x="${x+bw/2}" y="${H-8}" text-anchor="middle">${esc(l)}</text>`});
+ if(o.line){const p=o.line.v.map((v,i)=>[m.l+i*cw+cw/2,y2(v)]);g+=`<path d="M${p.map(q=>q.join(' ')).join('L')}" fill="none" stroke="${o.line.color}" stroke-width="2.5" pointer-events="none"/>`;if(n<=31)p.forEach(q=>g+=`<circle cx="${q[0]}" cy="${q[1]}" r="3" fill="${o.line.color}" pointer-events="none"/>`)}
+ if(o.line2){g+=`<path d="M${o.line2.v.map((v,i)=>(m.l+i*cw+cw/2)+' '+y(v)).join('L')}" fill="none" stroke="${o.line2.color}" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>`}
+ o.labels.forEach((_,i)=>g+=`<rect x="${m.l+i*cw}" y="${m.t}" width="${cw}" height="${ih}" fill="transparent" data-tip="${esc(o.tip(i))}"/>`);
+ el.innerHTML=`<svg width="${W}" height="${H}">${g}</svg>`})}
+function lines(el,o){mount(el,()=>{const W=el.clientWidth,H=el.clientHeight;if(W<20)return;const m={l:W<520?46:58,r:14,t:14,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,n=o.labels.length;
+ const all=o.series.flatMap(s=>s.v);let lo=Math.min(0,...all),hi=Math.max(...all);if(o.min!=null)lo=o.min;const sp=nice((hi-lo)*1.1)/4;lo=Math.floor(lo/sp)*sp;hi=lo+Math.ceil((hi-lo)/sp+.2)*sp;
+ const x=i=>m.l+i/(n-1)*iw,y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;let g='';
+ if(o.band){g+=`<rect x="${x(o.band[0])}" y="${m.t}" width="${x(o.band[1])-x(o.band[0])}" height="${ih}" fill="var(--ok)" opacity=".12"/><text x="${(x(o.band[0])+x(o.band[1]))/2}" y="${m.t+14}" text-anchor="middle" style="fill:var(--ok)">${esc(o.bandLabel||'')}</text>`}
+ for(let v=lo;v<=hi+1e-9;v+=sp){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${esc(o.yf?o.yf(v):sh(v))}</text>`}
+ if(lo<0)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink)"/>`;
+ const step=Math.ceil(n/Math.max(2,Math.floor(iw/60)));o.labels.forEach((l,i)=>{if(i%step===0||i===n-1&&n<14)g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${esc(l)}</text>`});
+ o.series.forEach(s=>g+=`<path d="M${s.v.map((v,i)=>x(i)+' '+y(v)).join('L')}" fill="none" stroke="${s.color}" stroke-width="${s.w||2.5}"/>`);
+ if(o.mark){const mx=x(o.mark.i),my=y(o.mark.v);g+=`<circle cx="${mx}" cy="${my}" r="7" fill="var(--ore)" stroke="var(--bg)" stroke-width="3"/><text x="${mx+(mx>W*.7?-10:10)}" y="${my-12}" text-anchor="${mx>W*.7?'end':'start'}" style="fill:var(--ink);font-weight:600">${esc(o.mark.label)}</text>`}
+ (o.dots||[]).forEach(d=>g+=`<circle cx="${x(d.i)}" cy="${y(d.v)}" r="5" fill="${d.c}" stroke="var(--bg)" stroke-width="2" data-tip="${esc(d.tip)}"/>`);
+ el.innerHTML=`<svg width="${W}" height="${H}">${g}</svg>`})}
+function scatter(el,o){mount(el,()=>{const W=el.clientWidth,H=el.clientHeight;if(W<20)return;const m={l:58,r:16,t:16,b:40},iw=W-m.l-m.r,ih=H-m.t-m.b;
+ const xm=nice(Math.max(...o.pts.map(p=>p.x))*1.05),ym=nice(Math.max(...o.pts.map(p=>p.y))*1.05),X=v=>m.l+v/xm*iw,Y=v=>m.t+ih-v/ym*ih;let g='';
+ for(let k=0;k<=4;k++){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(ym*k/4)}" y2="${Y(ym*k/4)}" class="grid"/><text x="${m.l-6}" y="${Y(ym*k/4)+4}" text-anchor="end">${sh(ym*k/4)}</text><text x="${X(xm*k/4)}" y="${H-22}" text-anchor="middle">${sh(xm*k/4)}</text>`}
+ g+=`<text x="${m.l+iw/2}" y="${H-4}" text-anchor="middle">${esc(o.xl)}</text><text x="${m.l+4}" y="${m.t+12}">${esc(o.yl)}</text>`;
+ const f=o.pts.filter(p=>p.fit),nn=f.length,sx=f.reduce((s,p)=>s+p.x,0),sy=f.reduce((s,p)=>s+p.y,0),sxx=f.reduce((s,p)=>s+p.x*p.x,0),sxy=f.reduce((s,p)=>s+p.x*p.y,0),b=(nn*sxy-sx*sy)/(nn*sxx-sx*sx||1),a=(sy-b*sx)/nn;
+ g+=`<line x1="${X(0)}" y1="${Y(a)}" x2="${X(xm)}" y2="${Y(a+b*xm)}" stroke="var(--sand)" stroke-width="2" stroke-dasharray="6 5"/>`;
+ o.pts.forEach(p=>g+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="${p.c}" opacity=".85" stroke="var(--bg)" stroke-width="1.5" data-tip="${esc(p.tip)}"/>`);
+ g+=`<circle cx="${X(0)}" cy="${Y(a)}" r="6" fill="var(--ore)"/><text x="${X(0)+12}" y="${Y(a)-10}" style="fill:var(--ink);font-weight:600">≈${sh(a)} kWh/day at zero output</text>`;
+ el.innerHTML=`<svg width="${W}" height="${H}">${g}</svg>`;o.onFit&&o.onFit(a,b)})}
+function gauge(v,min,max,label,txt,zones,target,big){const cx=110,cy=112,R=84,ang=x=>Math.PI*(1-(Math.max(min,Math.min(max,x))-min)/(max-min)),pt=(x,r)=>[cx+r*Math.cos(ang(x)),cy-r*Math.sin(ang(x))],arc=(a,b,r)=>{const p=pt(a,r),q=pt(b,r);return `M${p[0].toFixed(1)} ${p[1].toFixed(1)}A${r} ${r} 0 0 1 ${q[0].toFixed(1)} ${q[1].toFixed(1)}`};
+ const z=zones.find(([a,b])=>v>=a&&v<=b)||zones[v<zones[0][0]?0:zones.length-1],col=z[2],word=z[3];let g=`<path d="${arc(min,max,R)}" fill="none" stroke="var(--line)" stroke-width="20"/>`;
+ zones.forEach(([a,b,c])=>g+=`<path d="${arc(a,b,R)}" fill="none" stroke="${c}" stroke-width="16" opacity=".85"/>`);
+ for(let k=0;k<=10;k++){const x=min+(max-min)*k/10,o=pt(x,R-12),q=pt(x,R-(k%5?18:24));g+=`<line x1="${o[0].toFixed(1)}" y1="${o[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="var(--mute)" stroke-width="${k%5?1:2}"/>`}
+ if(target!=null){const o=pt(target,R+12),q=pt(target,R-10);g+=`<line x1="${o[0].toFixed(1)}" y1="${o[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="var(--ink)" stroke-width="3"/>`}
+ const deg=(-90+180*(Math.max(min,Math.min(max,v))-min)/(max-min)).toFixed(1);
+ g+=`<g class="needle" style="transform:rotate(${deg}deg)"><path d="M${cx-5} ${cy} L${cx} ${cy-R+20} L${cx+5} ${cy}Z" fill="var(--ink)"/></g><circle cx="${cx}" cy="${cy}" r="10" fill="var(--ink)"/><circle cx="${cx}" cy="${cy}" r="4" fill="${col}"/>`;
+ return `<div class="gcard${big?' gbig':''}"><svg viewBox="0 0 220 124" role="img" aria-label="${esc(label)} ${esc(txt)}">${g}</svg><div class="gv" style="color:${col}">${esc(txt)}</div><div class="gl">${esc(label)}</div><span class="gs" style="background:color-mix(in srgb,${col} 16%,transparent);color:${col}">${esc(word)}</span></div>`}
+function ring(v,label){const r=34,c=2*Math.PI*r,col=v>=.75?'var(--ok)':v>=.55?'#d69a00':'var(--ore)';return `<div><svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="45" cy="45" r="${r}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c*Math.min(1,v)).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 45 45)"/><text x="45" y="52" text-anchor="middle" style="font:700 22px 'Barlow Condensed';fill:var(--ink)">${fmt(v*100)}%</text></svg><span>${esc(label)}</span></div>`}
+function countUp(el,to,f){if(reduce){el.textContent=f(to);return}const t0=performance.now();const st=t=>{const k=Math.min(1,(t-t0)/900),e=1-(1-k)**3;el.textContent=f(to*e);if(k<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
+const dl=d=>d.dt.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+const stCol=s=>s==='load'?css('ok'):s==='idle'?css('idle'):css('off');
+const eqName=id=>id==='main'?'Plant incomer (M1)':(cfg.eq.find(q=>q.id===id)||{}).name||id;
+
+/* ---------- cockpit ---------- */
+function renderCockpit(){
+ const a=R,p=prevDays(range),P=p?agg(p):null,mo=OPP.reduce((s,o)=>s+o.money,0),lbl={today:'today so far','7d':'last 7 days',mtd:'month to date','30d':'last 30 days'}[range];
+ $('#cTitle').textContent=`JKR is losing about ${inr(mo*12)} a year to hidden energy leakage, ${fmt(mo/A30.cost*30/A30.n*100)}% of the power bill`;
+ $('#cSub').textContent=`${lbl}, ${dl(a.ds[0])}${a.n>1?' to '+dl(a.ds[a.n-1]):''} · ${fmt(a.t)} tonnes · simulated data from the 7-meter SLD`;
+ 
+ 
+ 
+ 
+ const dlt=(c,pv,inv)=>{if(!P||!pv)return '';const ch=(c/pv-1)*100,bad=inv?ch<0:ch>0;return `<span class="d ${bad?'up':'dn'}">${ch>0?'▲':'▼'} ${fmt(Math.abs(ch),1)}% vs previous</span>`};
+ const K=[
+  {k:'Electricity consumed',v:a.kwh,f:x=>fmt(x),u:'kWh',s:`${fmt(a.kwh/a.n)} kWh a day`,d:dlt(a.kwh,P&&P.kwh)},
+  {k:'Electricity spend',v:a.cost,f:inr,u:'',s:`Blended ₹${a.rate.toFixed(2)} per kWh`,d:dlt(a.cost,P&&P.cost)},
+  {k:'Energy per tonne',v:a.sec,f:x=>x.toFixed(2),u:'kWh/t',s:`${fmt(a.t)} tonnes produced`,d:dlt(a.sec,P&&P.sec)},
+  {k:'Electricity cost per tonne',v:a.cpt,f:x=>'₹'+x.toFixed(1),u:'/t',s:`Benchmark band ₹${(BENCH.Plant[0]*a.rate).toFixed(0)}–${(BENCH.Plant[1]*a.rate).toFixed(0)}`,d:dlt(a.cpt,P&&P.cpt)},
+  {k:'Non-productive energy',v:a.nonP*100,f:x=>x.toFixed(1),u:'%',s:`${fmt(a.non)} kWh with no output`,d:dlt(a.nonP,P&&P.nonP)},
+  {k:'Max demand utilisation',v:a.mdU*100,f:x=>fmt(x),u:'%',s:`${fmt(a.md)} of ${fmt(cfg.cd)} kVA contract`},
+  {k:'Power factor',v:a.pf,f:x=>x.toFixed(3),u:'',s:'Target 0.98 or better',d:dlt(a.pf,P&&P.pf,1)},
+  {k:'Carbon emissions',v:a.co2,f:x=>fmt(x,1),u:'tCO₂',s:`Can cut ${fmt(mo/A30.rate*12*cfg.co2/1000)} t a year`,info:`<table><tr><td>Electricity used</td><td class="nw">${fmt(a.kwh)} kWh</td></tr><tr><td>× Grid emission factor</td><td class="nw">${cfg.co2} kg/kWh</td></tr><tr><td><b>= Emissions</b></td><td class="nw"><b>${fmt(a.co2,1)} t CO₂</b></td></tr><tr><td>Savings identified a year</td><td class="nw">${fmt(mo/A30.rate*12)} kWh</td></tr><tr><td>× ${cfg.co2} kg/kWh</td><td></td></tr><tr><td><b>= Reduction potential</b></td><td class="nw"><b>${fmt(mo/A30.rate*12*cfg.co2/1000)} t a year</b></td></tr></table><p>Grid factor is an assumed India grid average (Scope 2, electricity only). Replace with the latest CEA figure or JKR's own reporting factor.</p>`},
+  {k:'Plant energy efficiency score',v:score(a),f:x=>fmt(x),u:'/100',s:'Energy per tonne, idle share, PF, demand, loading',info:'score'}];
+ $('#kpis').innerHTML=K.map((c,i)=>`<div class="kpi${c.hot?' hot':''}"><div class="k">${c.k}${c.info?` <button class="ib" aria-expanded="false" aria-controls="ibx${i}" aria-label="How this is calculated">i</button>`:''}</div><div class="v"><span id="kv${i}">0</span><small>${c.u}</small></div><div class="s">${c.s}</div>${c.d||''}${c.info==='score'?`<div id="ibx${i}" class="scb" hidden><table><tr><th>Component</th><th>Plant</th><th>Points</th></tr>${scoreParts(a).map(x=>`<tr><td><b>${x.n}</b><span>${x.r}</span></td><td class="nw">${x.v}</td><td class="nw">${fmt(x.p,1)} / ${x.w}</td></tr>`).join('')}<tr><td><b>Score</b></td><td></td><td class="nw"><b>${score(a)} / 100</b></td></tr></table><p>Each component is scaled linearly between its zero and full-marks points, for the selected date range.</p></div>`:c.info?`<div id="ibx${i}" class="scb" hidden>${c.info}</div>`:''}</div>`).join('');
+ K.forEach((c,i)=>countUp($('#kv'+i),c.v,c.f));
+ mainChart();
+ const ord=cfg.eq.slice().sort((x,y)=>a.byEq[y.id].k-a.byEq[x.id].k),mx=a.byEq[ord[0].id].k;
+ $('#eqShare').innerHTML=ord.map(q=>{const e=a.byEq[q.id];return `<div class="r" data-go="${q.id}" tabindex="0" role="button"><span>${esc(q.short)}</span><div class="t"><i style="width:${e.lk/mx*100}%;background:var(--volt)"></i><i style="width:${e.ik/mx*100}%;background:var(--ore)"></i></div><b>${fmt(e.k/a.kwh*100,1)}%</b></div>`}).join('');
+ const RED='#d62828',AMB='#e0a100',GRN='#23874f';$('#gauges').innerHTML=gauge(score(a),0,100,'Plant efficiency score',fmt(score(a))+' / 100',[[0,50,RED,'Needs attention'],[50,75,AMB,'Fair'],[75,100,GRN,'Good']],75,1)+gauge(a.mdU*100,50,110,'Max demand vs contract',fmt(a.mdU*100)+'%',[[50,85,GRN,'Comfortable'],[85,95,AMB,'Close to limit'],[95,110,RED,'Over limit risk']],100)+gauge(a.pf,.8,1,'Power factor',a.pf.toFixed(3),[[.8,.9,RED,'Poor'],[.9,.95,AMB,'Below target'],[.95,1,GRN,'Healthy']],.98);
+ $('#topIns').innerHTML=insights().slice(0,6).map(x=>`<li><b>${esc(x.s)}</b> <span class="tag ${x.kind==='Measured'?'t-m':'t-e'}">${x.kind}</span></li>`).join('');
+}
+
+
+/* ---------- interactive main chart ---------- */
+let mMetric='kwh',mSel=null;
+function mainRows(){const a=R;if(range==='today'){const yd=D[D.length-2];return a.ds[0].hrs.map(h=>{const p=h.tph?h.tot:0,y=yd&&yd.hrs[h.h];return {l:String(h.h).padStart(2,'0')+':00',full:`Today ${h.h}:00 · shift ${h.sh}`,prod:p,non:h.tot-p,k:h.tot,t:h.tph,hrs:null,pk:y?y.tot:null,pt:y?y.tph:null}})}
+ return a.ds.map(d=>{let p=0,k=0,t=0;d.hrs.forEach(h=>{t+=h.tph;k+=h.tot;cfg.eq.forEach(q=>{if(h.st[q.id]==='load')p+=h.kw[q.id]})});const di=D.indexOf(d),pd=D[di-1];let pk=null,pt=null;if(pd){pk=0;pt=0;const lim=d.today?d.hrs.length:24;pd.hrs.slice(0,lim).forEach(h=>{pk+=h.tot;pt+=h.tph})}return {l:dl(d),full:d.dt.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'short'})+(d.today?' (so far)':''),prod:p,non:k-p,k,t,d,pk,pt}})}
+function mainChart(){const rows=mainRows(),rate=R.rate,el=$('#chMain'),hourly=range==='today',band=BENCH.Plant;
+ $('#mainTitle').textContent=hourly?'Today, hour by hour':'Daily energy and production';
+ $('#mLeg').innerHTML=mMetric==='kwh'?`<span><i style="background:var(--volt)"></i>Productive kWh</span><span><i style="background:var(--ore)"></i>Non-productive kWh</span><span><i style="background:var(--sand);height:4px"></i>Tonnes produced</span><span><i style="border:2px dashed var(--ink);background:none"></i>Previous ${hourly?'day, same hour':'day'}</span><span><b style="color:var(--ok)">▼</b>/<b style="color:var(--ore)">▲</b> change vs previous ${hourly?'day':'day'}</span>`:
+  `<span><i style="border:2px dashed var(--ink);background:none"></i>Previous day</span><span><i style="background:var(--ok)"></i>Within benchmark</span><span><i style="background:var(--ore)"></i>Above benchmark</span><span><i style="background:var(--ok);opacity:.25"></i>Benchmark band</span><span><i style="background:var(--ink);height:2px"></i>Period average</span>`;
+ const val=r=>mMetric==='kwh'?r.k:!r.t?0:mMetric==='sec'?r.k/r.t:r.k/r.t*rate,pval=r=>r.pk==null?null:mMetric==='kwh'?r.pk:!r.pt?0:mMetric==='sec'?r.pk/r.pt:r.pk/r.pt*rate,bLo=mMetric==='cpt'?band[0]*rate:band[0],bHi=mMetric==='cpt'?band[1]*rate:band[1];
+ const prodRows=rows.filter(r=>r.t>0),avg=mMetric==='kwh'?rows.reduce((s,r)=>s+r.k,0)/rows.length:prodRows.reduce((s,r)=>s+r.k,0)/(prodRows.reduce((s,r)=>s+r.t,0)||1)*(mMetric==='cpt'?rate:1);
+ const best=prodRows.slice().sort((x,y)=>x.k/x.t-y.k/y.t)[0],worst=prodRows.slice().sort((x,y)=>y.k/y.t-x.k/x.t)[0],totK=rows.reduce((s,r)=>s+r.k,0),totN=rows.reduce((s,r)=>s+r.non,0),totT=rows.reduce((s,r)=>s+r.t,0);
+ const lr=rows.filter(r=>r.k>0&&r.pk).slice(-1)[0];$('#mStats').innerHTML=[...(lr&&!hourly?[[`${lr.l} vs day before`,`${lr.k>lr.pk?'▲':'▼'} ${fmt(Math.abs(lr.k/lr.pk-1)*100,1)}%`,`${fmt(lr.k)} vs ${fmt(lr.pk)} kWh${lr.t&&lr.pt?' · '+(lr.k/lr.t).toFixed(2)+' vs '+(lr.pk/lr.pt).toFixed(2)+' kWh/t':''}`]]:hourly&&rows.some(r=>r.pk!=null)?[['Today vs yesterday',(()=>{const c=rows.reduce((s2,r)=>s2+r.k,0),pp=rows.reduce((s2,r)=>s2+(r.pk||0),0);return (c>pp?'▲ ':'▼ ')+fmt(Math.abs(c/pp-1)*100,1)+'%'})(),'same hours, kWh']]:[]),[hourly?'Energy so far':'Average day',hourly?fmt(totK)+' kWh':fmt(totK/rows.length)+' kWh',hourly?inr(totK*rate):inr(totK/rows.length*rate)+' a day'],
+  ['Output',fmt(totT)+' t',totT?(totK/totT).toFixed(2)+' kWh/t':'—'],
+  [hourly?'Best hour':'Best day',best?(best.k/best.t).toFixed(2)+' kWh/t':'—',best?best.l:''],[hourly?'Worst hour':'Worst day',worst?(worst.k/worst.t).toFixed(2)+' kWh/t':'—',worst?worst.l:''],
+  ['Non-productive',fmt(totN/totK*100,1)+'%',inr(totN*rate)+' lost'],['Gap to benchmark',totT?fmt(Math.max(0,totK/totT-band[1])*totT)+' kWh':'—',totT?inr(Math.max(0,totK/totT-band[1])*totT*rate):'']].map(([a,b,c])=>`<div><span>${a}</span><b>${b}</b><em>${esc(c)}</em></div>`).join('');
+ mount(el,()=>{const W=el.clientWidth,H=el.clientHeight;if(W<20)return;const sm=W<520,m={l:sm?40:52,r:mMetric==='kwh'?(sm?40:50):14,t:16,b:30},iw=W-m.l-m.r,ih=H-m.t-m.b,n=rows.length,cw=iw/n,bw=Math.max(2,cw*.66);
+  const vs=rows.map(val),pvs=rows.map(pval),pv=vs.filter(v=>v>0),lo=mMetric==='kwh'||!pv.length?0:Math.max(0,Math.floor(Math.min(...pv,bLo)*.85*(mMetric==='cpt'?.1:1))/(mMetric==='cpt'?.1:1)),top=mMetric==='kwh'?nice(Math.max(...vs,...pvs.filter(z=>z!=null))*1.12):lo+nice((Math.max(...vs,bHi)-lo)*1.12),tm=nice(Math.max(...rows.map(r=>r.t),1)*1.15),y=v=>m.t+ih-(Math.max(v,lo)-lo)/(top-lo)*ih,y2=v=>m.t+ih-v/tm*ih,X=i=>m.l+i*cw+cw/2;
+  let g=`<defs><linearGradient id="gP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d86e0"/><stop offset="1" stop-color="#1450a3"/></linearGradient><linearGradient id="gN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a45"/><stop offset="1" stop-color="#d8471a"/></linearGradient><linearGradient id="gT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a640" stop-opacity=".35"/><stop offset="1" stop-color="#e0a640" stop-opacity="0"/></linearGradient></defs>`;
+  for(let k=0;k<=4;k++){const tv=lo+(top-lo)*k/4,yy=y(tv);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" class="grid"/><text x="${m.l-6}" y="${yy+4}" text-anchor="end">${mMetric==='cpt'?'₹'+fmt(tv):mMetric==='sec'?tv.toFixed(1):sh(tv)}</text>`;if(mMetric==='kwh')g+=`<text x="${W-m.r+6}" y="${yy+4}" style="fill:var(--sand)">${sh(tm*k/4)}</text>`}
+  if(mMetric!=='kwh')g+=`<rect x="${m.l}" y="${y(bHi)}" width="${iw}" height="${y(bLo)-y(bHi)}" fill="var(--ok)" opacity=".16" pointer-events="none"/>`;
+  if(mMetric==='kwh'&&n>1){const pts=rows.map((r,i)=>[X(i),y2(r.t)]);g+=`<path d="M${pts[0][0]} ${m.t+ih}L${pts.map(p=>p.join(' ')).join('L')}L${pts[n-1][0]} ${m.t+ih}Z" fill="url(#gT)" pointer-events="none"/>`}
+  const step=Math.ceil(n/Math.max(2,Math.floor(iw/(sm?46:64))));
+  rows.forEach((r,i)=>{const x=m.l+i*cw+(cw-bw)/2,dly=reduce?0:(i*0.025).toFixed(3),on=mSel===i;let bars='';
+   if(mMetric==='kwh'){if(r.prod>0)bars+=`<rect class="bar" style="animation-delay:${dly}s" x="${x}" y="${y(r.prod)}" width="${bw}" height="${y(0)-y(r.prod)}" fill="url(#gP)"/>`;
+    if(r.non>0)bars+=`<rect class="bar" style="animation-delay:${dly}s" x="${x}" y="${y(r.k)}" width="${bw}" height="${y(0)-y(r.non)}" rx="2" fill="url(#gN)"/>`}
+   else{const v=vs[i];if(v>0)bars+=`<rect class="bar" style="animation-delay:${dly}s" x="${x}" y="${y(v)}" width="${bw}" height="${y(0)-y(v)}" rx="2" fill="${v>bHi?'var(--ore)':'var(--ok)'}"/>`;else bars+=`<text x="${X(i)}" y="${y(0)-6}" text-anchor="middle" style="font-size:12px">off</text>`}
+   const pvv=pvs[i],cv=vs[i];let dtxt='';
+   if(pvv!=null&&pvv>0&&r.t>0&&r.pt>0){bars=`<rect x="${(x-2).toFixed(1)}" y="${y(pvv)}" width="${(bw+4).toFixed(1)}" height="${(y(lo)-y(pvv)).toFixed(1)}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3" rx="2" opacity=".55"/>`+bars;
+    if(cv>0){const ch=(cv/pvv-1)*100,up=ch>0;dtxt=`\nvs previous ${hourly?'day, same hour':'day'}: ${up?'▲':'▼'} ${fmt(Math.abs(ch),1)}% (${mMetric==='kwh'?fmt(pvv)+' kWh':mMetric==='cpt'?'₹'+pvv.toFixed(1):pvv.toFixed(2)})`;
+     if(cw>=34)bars+=`<text x="${X(i)}" y="${Math.min(y(cv),y(pvv))-6}" text-anchor="middle" style="font-size:12px;font-weight:700;fill:${up?'var(--ore)':'var(--ok)'}">${up?'▲':'▼'}${fmt(Math.abs(ch),0)}%</text>`}}
+   const tip=`${r.full}\n${fmt(r.k)} kWh · ${inr(r.k*rate)}\n${r.t?fmt(r.t)+' t · '+(r.k/r.t).toFixed(2)+' kWh/t · ₹'+(r.k/r.t*rate).toFixed(1)+'/t':'No production'}\nNon-productive ${fmt(r.non)} kWh${dtxt}${hourly?'':'\nClick for the hourly view'}`;
+   g+=`<g class="col${on?' on':''}" data-i="${i}"><rect class="hv" x="${m.l+i*cw}" y="${m.t}" width="${cw}" height="${ih}" fill="var(--volt)" style="fill-opacity:.08"/>${bars}${on?`<rect x="${x-3}" y="${m.t}" width="${bw+6}" height="${ih}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3" rx="3"/>`:''}<rect x="${m.l+i*cw}" y="${m.t}" width="${cw}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/></g>`;
+   if(i%step===0)g+=`<text x="${X(i)}" y="${H-9}" text-anchor="middle">${esc(r.l.replace(':00',''))}</text>`});
+  if(mMetric==='kwh'&&n>1){const pts=rows.map((r,i)=>[X(i),y2(r.t)]);g+=`<path d="M${pts.map(p=>p.join(' ')).join('L')}" fill="none" stroke="var(--sand)" stroke-width="3" pointer-events="none" stroke-linejoin="round"/>`;if(n<=31)pts.forEach(p=>g+=`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--bg)" stroke="var(--sand)" stroke-width="2" pointer-events="none"/>`)}
+  if(mMetric!=='kwh'&&avg){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none"/><text x="${m.l+6}" y="${y(avg)-6}" style="fill:var(--ink);font-weight:600">Avg ${mMetric==='cpt'?'₹'+avg.toFixed(1):avg.toFixed(2)}</text>`}
+  el.innerHTML=`<svg width="${W}" height="${H}">${g}</svg>`});
+ if(mSel==null||mSel>=rows.length)mSel=hourly?null:rows.length-1-(rows[rows.length-1].t?0:1);
+ dayDrill(rows)}
+function dayDrill(rows){const r=mSel!=null?rows[mSel]:null,hourly=range==='today';
+ if(hourly||!r){$('#dayTitle').textContent='Shift split today';const hs=R.ds[0].hrs,sh={A:[0,0],B:[0,0],C:[0,0]};hs.forEach(h=>{sh[h.sh][0]+=h.tot;sh[h.sh][1]+=h.tph});
+  $('#daySub').textContent='kWh per tonne by shift so far';combo($('#chDay'),{labels:['Shift A','Shift B','Night'],bars:[{v:['A','B','C'].map(k=>sh[k][1]?sh[k][0]/sh[k][1]:0),color:css('volt')}],tip:i=>{const k='ABC'[i];return `${fmt(sh[k][0])} kWh · ${fmt(sh[k][1])} t`}});return}
+ const hs=r.d.hrs;$('#dayTitle').textContent=r.full;$('#daySub').textContent=`${fmt(r.k)} kWh · ${fmt(r.t)} t · peak ${fmt(r.d.md)} kVA`;
+ const pd=D[D.indexOf(r.d)-1],ph=pd?pd.hrs:[];$('#daySub').textContent+=pd?` · dashed line: ${dl(pd)}`:'';combo($('#chDay'),{labels:hs.map(h=>String(h.h).padStart(2,'0')),bars:[{v:hs.map(h=>h.tph?h.tot:0),color:css('volt')},{v:hs.map(h=>h.tph?0:h.tot),color:css('ore')}],line2:pd?{v:hs.map(h=>ph[h.h]?ph[h.h].tot:0),color:css('ink')}:null,tip:i=>`${hs[i].h}:00 · ${fmt(hs[i].tot)} kW${ph[hs[i].h]?` · previous day ${fmt(ph[hs[i].h].tot)} kW`:''}`})}
+
+/* ---------- production areas ---------- */
+const AREAS=[{id:'pri',name:'Primary crushing',eq:['jaw1','jaw2'],base:'plant',b:'Primary',c:'#1a66c4'},{id:'sec',name:'Secondary crushing',eq:['cone'],base:'plant',b:'Secondary',c:'#2f8f9e'},{id:'vsi',name:'VSI sand making',eq:['vsi1a','vsi1b','vsi2'],base:'sand',b:'Tertiary',c:'#c98a22'},{id:'scr',name:'Screening & conveying',eq:['screen','conv'],base:'plant',b:'Screens & conveyors',c:'#7d8a96'},{id:'wsh',name:'Sand washing & water',eq:['wash','pump'],base:'sand',b:'Washing & water',c:'#3b8fc8'},{id:'utl',name:'Utilities',eq:['aux'],base:'plant',b:'Utilities',c:'#9b7bb8'}];
+let arSort='cpt';
+const sandSh=()=>(cfg.product['M-Sand']||0)+(cfg.product['P-Sand']||0)||1;
+function areaStat(x,ar){const ids=ar.eq.filter(i=>x.byEq[i]);let k=0,ik=0,lk=0,lh=0,ih=0,rated=0;ids.forEach(i=>{const e=x.byEq[i],q=cfg.eq.find(z=>z.id===i);k+=e.k;ik+=e.ik;lk+=e.lk;lh+=e.lh;ih+=e.ih;rated+=q.kw});
+ const t=ar.base==='sand'?x.t*sandSh():x.t,b=BENCH[ar.b]||[0,0],f=ar.base==='sand'?1/sandSh():1,tg=[b[0]*f,b[1]*f],sec=t?k/t:0;
+ return {ids,k,ik,t,sec,cpt:sec*x.rate,tg,gap:tg[1]?sec/tg[1]-1:0,share:k/(x.kwh||1),plantCpt:x.t?k*x.rate/x.t:0,live:ids.reduce((s,i)=>s+(live[i]||0),0),rated,idle:k?ik/k:0,lf:lh?lk/lh/(rated/ids.length)/ids.length*ids.length:0}}
+function spark(vals,tg){const v=vals.filter(z=>z>0);if(!v.length)return '';const lo=Math.min(...v,tg)*.9,hi=Math.max(...v,tg)*1.05,n=vals.length,X=i=>i/(n-1)*200,Y=z=>44-(z-lo)/(hi-lo)*40;let d='',m=0;vals.forEach((z,i)=>{if(z>0){d+=(m?'L':'M')+X(i).toFixed(1)+' '+Y(z).toFixed(1);m=1}});
+ return `<svg class="spk" viewBox="0 0 200 46" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="200" y1="${Y(tg).toFixed(1)}" y2="${Y(tg).toFixed(1)}" stroke="var(--ok)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="var(--volt)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
+function renderAreas(){const x=R,P=prevDays(range),PX=P?agg(P):null,ars=AREAS.filter(a=>a.eq.some(i=>x.byEq[i])),st=ars.map(a=>({a,s:areaStat(x,a),p:PX?areaStat(PX,a):null}));
+ const lbl={today:'today so far','7d':'last 7 days',mtd:'month to date'}[range]||'';const worst=st.slice().sort((p,q)=>q.s.gap-p.s.gap)[0],top=st.slice().sort((p,q)=>q.s.plantCpt-p.s.plantCpt)[0];
+ $('#arTitle').textContent=`${top.a.name} adds ₹${top.s.plantCpt.toFixed(1)} to every tonne, ${fmt(top.s.share*100)}% of the plant's electricity`;
+ $('#arSub').textContent=`${lbl} · ${fmt(x.t)} t produced · plant ${x.sec.toFixed(2)} kWh/t, ₹${x.cpt.toFixed(1)}/t · furthest above target: ${worst.a.name} (${worst.s.gap>0?'+':''}${fmt(worst.s.gap*100)}%)`;
+ $('#cbNote').textContent=`Total ₹${x.cpt.toFixed(1)} per tonne of plant output. Tap a segment to open the area.`;
+ $('#cbuild').innerHTML=st.map(({a,s})=>`<button data-ar="${a.id}" style="flex:${s.plantCpt.toFixed(3)};background:${a.c}" data-tip="${esc(a.name)}\n₹${s.plantCpt.toFixed(2)} per plant tonne\n${fmt(s.share*100,1)}% of kWh">${s.plantCpt/x.cpt>.09?'₹'+s.plantCpt.toFixed(1):''}</button>`).join('');
+ $('#cblg').innerHTML=st.map(({a,s})=>`<span><i style="background:${a.c}"></i>${esc(a.name)} <b>₹${s.plantCpt.toFixed(1)}</b></span>`).join('');
+ const days=D.slice(-14),srt={cpt:(p,q)=>q.s.plantCpt-p.s.plantCpt,gap:(p,q)=>q.s.gap-p.s.gap,kw:(p,q)=>q.s.live-p.s.live}[arSort];
+ $('#agrid').innerHTML=st.slice().sort(srt).map(({a,s,p})=>{const ok=s.sec<=s.tg[1],max=Math.max(s.sec,s.tg[1])*1.25||1,ch=p&&p.sec?(s.sec/p.sec-1)*100:null,sp=days.map(d=>{const dx=agg([d]);return areaStat(dx,a).sec});
+  return `<button class="ac" data-ar="${a.id}"><div class="row"><div><h3>${esc(a.name)}</h3><div class="eqs">${esc(s.ids.map(i=>cfg.eq.find(q=>q.id===i).short).join(' · '))}</div></div><span class="st ${ok?'ok':'bad'}">${ok?'On target':'+'+fmt(s.gap*100)+'% vs target'}</span></div>
+  <div class="big">${s.t?s.sec.toFixed(2):'—'}<small>kWh/t</small><span class="cpt">₹${s.cpt.toFixed(1)}/t</span></div>
+  <div class="tbar"><i style="width:${Math.min(100,s.sec/max*100)}%;background:${ok?'var(--ok)':'var(--ore)'}"></i><span class="mk" style="left:calc(${s.tg[1]/max*100}% - 1px)"></span></div><div class="tlab"><span>Target ≤ ${s.tg[1].toFixed(2)} kWh/t</span><span>${ch==null?'':(ch>0?'▲ ':'▼ ')+fmt(Math.abs(ch),1)+'% vs previous'}</span></div>
+  <div class="meta"><div>Live<b>${fmt(s.live)} kW</b></div><div>Energy<b>${sh(s.k)} kWh</b></div><div>Cost<b>${inr(s.k*x.rate)}</b></div><div>Tonnes<b>${fmt(s.t)}</b></div><div>Idle share<b>${fmt(s.idle*100)}%</b></div><div>Plant share<b>${fmt(s.share*100,1)}%</b></div></div>
+  ${spark(sp,s.tg[1])}<div class="tlab"><span>kWh/t, last 14 days</span><span style="color:var(--ok)">- - target</span></div></button>`}).join('');
+ const mxs=Math.max(...st.map(z=>z.s.share));
+ $('#arTable').innerHTML='<tr><th>Area</th><th>Share of kWh</th><th>Live kW</th><th>kWh</th><th>Tonnes</th><th>kWh/t</th><th>Target</th><th>₹/t</th><th>₹ per plant t</th></tr>'+st.slice().sort((p,q)=>q.s.share-p.s.share).map(({a,s})=>`<tr class="click" data-ar="${a.id}"><td><b>${esc(a.name)}</b></td><td><div class="share"><i style="width:${s.share/mxs*100}%;background:${a.c}"></i></div><span class="small">${fmt(s.share*100,1)}%</span></td><td>${fmt(s.live)}</td><td>${fmt(s.k)}</td><td>${fmt(s.t)}</td><td style="color:${s.sec>s.tg[1]?'var(--ore)':'var(--ok)'};font-weight:700">${s.sec.toFixed(2)}</td><td>≤ ${s.tg[1].toFixed(2)}</td><td>₹${s.cpt.toFixed(1)}</td><td>₹${s.plantCpt.toFixed(2)}</td></tr>`).join('')+`<tr><td><b>Plant</b></td><td></td><td>${fmt(live.main||0)}</td><td><b>${fmt(x.kwh)}</b></td><td>${fmt(x.t)}</td><td><b>${x.sec.toFixed(2)}</b></td><td>≤ ${BENCH.Plant[1].toFixed(2)}</td><td></td><td><b>₹${x.cpt.toFixed(1)}</b></td></tr>`}
+function openArea(id){const a=AREAS.find(z=>z.id===id);if(!a)return;const x=R,s=areaStat(x,a),M=$('#areaM');
+ $('#amH').textContent=a.name;$('#amSub').textContent=`${s.ids.length} machine${s.ids.length>1?'s':''} · ${fmt(s.rated)} kW connected · ${a.base==='sand'?'per tonne of sand':'per tonne of plant output'}`;
+ const hrs=D[D.length-1].hrs,days=D,ser=days.map(d=>areaStat(agg([d]),a).sec),opp=OPP.filter(o=>o.eqs.some(i=>s.ids.includes(i)));
+ $('#amBody').innerHTML=`<div class="est" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:10px 0 14px">${[['Energy per tonne',s.sec.toFixed(2)+' kWh/t','Target ≤ '+s.tg[1].toFixed(2)],['Cost per tonne','₹'+s.cpt.toFixed(1),'₹'+s.plantCpt.toFixed(2)+' per plant tonne'],['Energy',fmt(s.k)+' kWh',inr(s.k*x.rate)],['Tonnes handled',fmt(s.t)+' t',a.base==='sand'?'sand output':'plant output'],['Idle share',fmt(s.idle*100)+'%',fmt(s.ik)+' kWh with no feed'],['Live load',fmt(s.live)+' kW',fmt(s.live/s.rated*100)+'% of connected']].map(([p,q,r])=>`<div><span>${p}</span><b>${q}</b><em>${esc(r)}</em></div>`).join('')}</div>
+  <div class="adg"><div><h3 style="font-size:16px;margin:0">Today, hourly kW</h3><div class="lg"><span><i style="background:var(--ok)"></i>On load</span><span><i style="background:var(--idle)"></i>Idle or off-shift</span></div><div class="fig" id="amH1"></div></div>
+  <div><h3 style="font-size:16px;margin:0">kWh per tonne, last 30 days</h3><div class="lg"><span><i style="background:var(--volt);height:3px"></i>Actual</span><span><i style="background:var(--ok);height:3px"></i>Target</span></div><div class="fig" id="amH2"></div></div></div>
+  <h3 style="font-size:16px;margin:16px 0 4px">Machines in this area</h3><div class="scroll"><table><tr><th>Machine</th><th>Meter</th><th>kWh</th><th>Cost</th><th>Share of area</th><th>Avg load</th><th>Idle h/day</th></tr>${s.ids.map(i=>{const q=cfg.eq.find(z=>z.id===i),e=x.byEq[i];return `<tr class="click" data-go="${i}"><td><b>${esc(q.name)}</b></td><td>${esc(q.meter)}</td><td>${fmt(e.k)}</td><td>${inr(e.k*x.rate)}</td><td>${fmt(e.k/(s.k||1)*100)}%</td><td>${fmt(e.lk/(e.lh||1)/q.kw*100)}%</td><td>${fmt(e.ih/x.n,1)}</td></tr>`}).join('')}</table></div>
+  <h3 style="font-size:16px;margin:16px 0 4px">Actions for this area</h3>${opp.length?`<ul>${opp.map(o=>`<li><b>${esc(o.title)}</b>: ${inr(o.money)} a month at plant level. ${esc(o.act)}</li>`).join('')}</ul>`:'<p class="small mute">No open opportunity for this area.</p>'}`;
+ M.hidden=false;document.body.classList.add('mopen');
+ combo($('#amH1'),{labels:hrs.map(h=>String(h.h).padStart(2,'0')),bars:[{v:hrs.map(h=>s.ids.reduce((t,i)=>t+(h.st[i]==='load'?h.kw[i]:0),0)),color:css('ok')},{v:hrs.map(h=>s.ids.reduce((t,i)=>t+(h.st[i]==='load'?0:h.kw[i]),0)),color:css('idle')}],tip:i=>`${hrs[i].h}:00 · ${fmt(s.ids.reduce((t,id)=>t+hrs[i].kw[id],0))} kW`});
+ const sv=ser.map(v=>v||null),fill=sv.map((v,i)=>v==null?(sv.slice(0,i).reverse().find(z=>z!=null)||s.tg[1]):v);
+ lines($('#amH2'),{labels:days.map(dl),series:[{v:fill.map(()=>s.tg[1]),color:css('ok'),w:1.5},{v:fill,color:css('volt')}],min:Math.min(...fill,s.tg[0])*.85,band:null,yf:z=>z.toFixed(2),dots:days.map((d,i)=>sv[i]==null?null:{i,v:sv[i],c:sv[i]>s.tg[1]?'var(--ore)':'var(--ok)',tip:`${dl(d)} · ${sv[i].toFixed(2)} kWh/t`}).filter(Boolean)});
+ const el=$('#amH2 svg');if(el){} $('#amClose').focus()}
+
+/* ---------- live SLD ---------- */
+const pfOf=s2=>s2==='load'?.95:s2==='idle'?.73:.85;
+function liveKva(){const h=curHour();let kva=0;cfg.eq.forEach(q=>{kva+=(live[q.id]||0)/pfOf(h.st[q.id])});return kva}
+function renderSLD(){const d=D[D.length-1],hrs=d.hrs,mo=D.filter(x=>x.dt.getMonth()===d.dt.getMonth()),mMax=mo.reduce((a,x)=>x.md>a.md?x:a,mo[0]),pkH=hrs.reduce((a,h)=>{const v=h.kva*(h.h===cfg.shifts.A[0]?1.15:1.03);return v>a.v?{v,h:h.h}:a},{v:0,h:0}),cd=cfg.cd;
+ const above=mo.filter(x=>x.md>cd).length,head=cd-d.md;
+ $('#sdTitle').textContent=head>=0?`${fmt(head)} kVA of contract demand still free at today's peak`:`Today's peak went ${fmt(-head)} kVA over contract demand`;
+ $('#sdSub').textContent=`Contract ${fmt(cd)} kVA on a ${fmt(cfg.txKVA)} kVA, 11 kV / 440 V transformer · month peak ${fmt(mMax.md)} kVA on ${dl(mMax)} · above contract on ${above} of ${mo.length} days this month`;
+ $('#sdSrc').innerHTML=`<div class="box" data-fd="grid"><span>Utility</span><b>11 kV supply</b></div><div class="arr"></div><div class="box" data-fd="main"><span>Transformer</span><b>${fmt(cfg.txKVA)} kVA</b><span id="sdTx">—</span></div><div class="arr"></div><div class="box" data-fd="main"><span>M1 incomer · CT 2500/5A</span><b id="sdInc">— kW</b><span id="sdIncA">—</span></div>`;
+ const fe=cfg.eq.filter(q=>q.role==='crusher'),res=cfg.eq.filter(q=>q.role!=='crusher');
+ $('#sdGrid').innerHTML=fe.map(q=>`<div class="fd" id="fd-${q.id}"><button class="fn" data-fd="${q.id}"><div class="r"><span class="id">${esc(q.meter)}</span><i class="sdot" id="sdd-${q.id}" style="width:10px;height:10px;border-radius:50%;display:inline-block"></i></div><div class="nm">${esc(q.name)}</div><div class="kw" id="sdk-${q.id}">—</div><div class="sub">${fmt(q.kw)} kW · CT ${esc(q.ct)}</div><div class="lb"><i id="sdl-${q.id}"></i></div><div class="p3"><div>kVA<b id="sdv-${q.id}">—</b></div><div>Amps<b id="sda-${q.id}">—</b></div><div>Load<b id="sdp-${q.id}">—</b></div></div></button></div>`).join('')+
+  `<div class="fd" id="fd-resid"><button class="fn" data-fd="screen" style="border-style:dashed"><div class="r"><span class="id" style="color:var(--mute)">M1 − (M2…M7)</span></div><div class="nm">Residual loads</div><div class="kw" id="sdk-resid">—</div><div class="sub">≈${fmt(res.reduce((a,q)=>a+q.kw,0))} kW connected</div><div class="lb"><i id="sdl-resid"></i></div></button><div class="kids" id="sdKidsBox">${res.map(q=>`<button class="fn" data-fd="${q.id}"><div class="nm" style="font-size:14px">${esc(q.name)}</div><div class="r"><span class="kw" id="sdk-${q.id}">—</span><span class="sub">est.</span></div><div class="lb"><i id="sdl-${q.id}"></i></div></button>`).join('')}</div></div>`;
+ $('#sdKidsBox').hidden=!$('#sdKids').checked;
+ const prof=hrs.map(h=>h.kva*(h.h===cfg.shifts.A[0]?1.15:1.03));
+ lines($('#sdProf'),{labels:hrs.map(h=>String(h.h).padStart(2,'0')+':00'),series:[{v:hrs.map(()=>cd*.85),color:'#e0a100',w:1.5},{v:hrs.map(()=>cd),color:css('ore'),w:2},{v:prof,color:css('volt'),w:3}],min:0,yf:z=>fmt(z),mark:{i:hrs.findIndex(h=>h.h===pkH.h),v:pkH.v,label:`Peak ${fmt(pkH.v)} kVA at ${pkH.h}:00`},dots:prof.map((v,i)=>({i,v,c:v>cd?'var(--ore)':'var(--volt)',tip:`${hrs[i].h}:00 · ${fmt(v)} kVA · headroom ${fmt(cd-v)} kVA`}))});
+ const cand=[['One more 132 kW VSI motor',132],['A 160 kW cone or VSI',160],['A 110 kW jaw crusher',110],['A 45 kW washing line',45],['A 30 kW pump',30]];
+ const head2=cd-d.plat;$('#sdFits').innerHTML=`<div class="small mute" style="border:0"><span>New load</span><span>Today's peak (${fmt(head)} free) · after staggered starts (${fmt(head2)} free)</span></div>`+cand.map(([n,kw])=>{const need=kw/.95,f=h0=>need<=h0?'<b style="color:var(--ok)">Fits</b>':`<b style="color:var(--ore)">+${fmt(need-Math.max(0,h0))} kVA</b>`;return `<div><span>${n} <span class="mute">(≈${fmt(need)} kVA)</span></span><span class="nw">${f(head)} · ${f(head2)}</span></div>`}).join('');
+ sldTick(true)}
+function sldTick(first){if(!$('#sdGrid')||!$('#sdGrid').children.length)return;const h=curHour(),cd=cfg.cd,kva=liveKva(),kw=live.main||0,d=D[D.length-1],mo=D.filter(x=>x.dt.getMonth()===d.dt.getMonth()),mMax=Math.max(...mo.map(x=>x.md)),u=kva/cd;
+ $('#sdKva').innerHTML=`${fmt(kva)}<small>kVA</small>`;
+ if(first)$('#sdGauge').innerHTML=gauge(u*100,0,120,'Contract demand used',fmt(u*100)+'%',[[0,85,'#23874f','Healthy headroom'],[85,95,'#e0a100','Near limit'],[95,120,'#d62828','At or over limit']],85,1);
+ $('#sdTiles').innerHTML=[['Live headroom',fmt(cd-kva)+' kVA'],['Live kW · PF',fmt(kw)+' · '+(kw/(kva||1)).toFixed(2)],["Today's peak",fmt(d.md)+' kVA'],['Month peak',fmt(mMax)+' kVA'],['Transformer loading',fmt(kva/cfg.txKVA*100)+'%'],['Contract demand',fmt(cd)+' kVA']].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('');
+ const sc=Math.max(cd*1.15,mMax*1.05),pc=v=>Math.min(100,v/sc*100);
+ $('#sdBar').innerHTML=`<i style="width:${pc(kva)}%;background:${u>.95?'var(--ore)':u>.85?'#e0a100':'var(--ok)'}"></i><span class="m" style="left:${pc(cd*.85)}%;border-color:#e0a100"></span><span class="m cd" style="left:${pc(cd)}%"></span><span class="tri" style="left:${pc(d.md)}%"></span><span class="tri" style="left:${pc(mMax)}%;border-bottom-color:var(--ore)"></span>`;
+ $('#sdLg').innerHTML=`<span><i style="width:14px;height:10px;border-radius:3px;background:${u>.95?'var(--ore)':u>.85?'#e0a100':'var(--ok)'}"></i>Live ${fmt(kva)} kVA</span><span><i style="width:0;height:14px;border-left:2px dashed #e0a100"></i>85% alarm ${fmt(cd*.85)}</span><span><i style="width:0;height:14px;border-left:3px solid var(--ore)"></i>Contract ${fmt(cd)}</span><span>▲ Today peak ${fmt(d.md)}</span><span style="color:var(--ore)">▲ Month peak ${fmt(mMax)}</span>`;
+
+ $('#sdNote').innerHTML=`Live: <b>${fmt(cd-kva)} kVA</b> free now. At today's peak: <b style="color:${d.md>cd?'var(--ore)':'var(--ok)'}">${fmt(cd-d.md)} kVA</b>. At month peak: <b style="color:${mMax>cd?'var(--ore)':'var(--ok)'}">${fmt(cd-mMax)} kVA</b>. Staggering crusher starts recovers most of the morning spike.`;
+ const tx=$('#sdTx');if(tx)tx.textContent=fmt(kva/cfg.txKVA*100)+'% loaded';$('#sdInc').textContent=fmt(kw)+' kW';$('#sdIncA').textContent=fmt(kva*1000/(1.732*415))+' A';
+ let rk=0;cfg.eq.forEach(q=>{const k=live[q.id]||0,st=h.st[q.id],pf=pfOf(st),ld=k/q.kw,set=(id,t)=>{const e=$('#'+id);if(e)e.textContent=t};set('sdk-'+q.id,fmt(k)+' kW');set('sdv-'+q.id,fmt(k/pf));set('sda-'+q.id,fmt(k*1000/(1.732*415*pf)));set('sdp-'+q.id,fmt(ld*100)+'%');
+  const l=$('#sdl-'+q.id);if(l){l.style.width=Math.min(100,ld*100)+'%';l.style.background=st==='load'?(ld>.9?'var(--ore)':'var(--ok)'):st==='idle'?'var(--idle)':'var(--off)'}
+  const dd=$('#sdd-'+q.id);if(dd)dd.style.background=stCol(st);const fd=$('#fd-'+q.id);if(fd){fd.classList.toggle('off',k<1);fd.style.setProperty('--spd',(2.4-1.8*Math.min(1,ld)).toFixed(2)+'s')}
+  if(q.role!=='crusher')rk+=k});
+ const rr=cfg.eq.filter(q=>q.role!=='crusher').reduce((a,q)=>a+q.kw,0);$('#sdk-resid').textContent=fmt(rk)+' kW';const rl=$('#sdl-resid');rl.style.width=Math.min(100,rk/rr*100)+'%';rl.style.background='var(--volt)'}
+function openFeeder(id){const M=$('#fdM'),isMain=id==='main'||id==='grid',q=cfg.eq.find(z=>z.id===id),hrs=D[D.length-1].hrs,x=R,h=curHour();
+ const k=isMain?(live.main||0):(live[id]||0),pf=isMain?k/(liveKva()||1):pfOf(h.st[id]),kva=k/(pf||1),e=isMain?{k:x.kwh}:x.byEq[id];
+ $('#fmH').textContent=isMain?'M1 incomer, 1600 kVA transformer':q.name;$('#fmSub').textContent=isMain?'CT 2500/5A · whole plant':`${q.meter} · ${q.ct&&q.role==='crusher'?'CT '+q.ct+' · ':'estimated, not sub-metered · '}${fmt(q.kw)} kW rated`;
+ const V=[412,415,409].map(v=>v+Math.random()*4),I=kva*1000/(1.732*414);
+ $('#fmBody').innerHTML=`<div class="est" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin:10px 0 14px">${[['kW',fmt(k,1)],['kVA',fmt(kva,1)],['PF',pf?pf.toFixed(3):'—'],['V R/Y/B',V.map(v=>fmt(v)).join('/')],['Current',fmt(I)+' A'],['Hz',(49.9+Math.random()*.15).toFixed(2)],['Load',isMain?fmt(kva/cfg.txKVA*100)+'% of TX':fmt(k/q.kw*100)+'%'],[({today:'Today','7d':'7 days',mtd:'MTD'}[range]||'Period')+' kWh',fmt(e.k)],['Cost',inr(e.k*x.rate)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>
+  <h3 style="font-size:16px;margin:0">Today, hourly ${isMain?'kVA':'kW'}</h3><div class="fig" id="fmC" style="min-height:220px"></div>`;
+ M.hidden=false;document.body.classList.add('mopen');
+ combo($('#fmC'),{labels:hrs.map(z=>String(z.h).padStart(2,'0')),bars:[{v:hrs.map(z=>isMain?z.kva:(z.st[id]==='load'?z.kw[id]:0)),color:css('volt')},{v:hrs.map(z=>isMain?0:(z.st[id]==='load'?0:z.kw[id])),color:css('idle')}],tip:i=>`${hrs[i].h}:00 · ${fmt(isMain?hrs[i].kva:hrs[i].kw[id])} ${isMain?'kVA':'kW'}`});$('#fmClose').focus()}
+/* ---------- plant map ---------- */
+const BELTS=[['M120 96 L205 66','o'],['M112 128 L200 250','o'],['M238 126 L262 178 L392 178 L500 72','o'],['M238 318 L340 318 L392 178','o'],['M572 150 L612 150 L648 74','o'],['M650 98 Q590 250 530 196 L512 160','r'],
+ ['M708 92 L708 450','o'],['M792 58 L900 70','o'],['M796 76 L846 76 L860 262 L900 272','o'],['M985 78 L1052 150','o'],['M985 268 L1052 200','o'],['M1080 228 L1072 440','s'],['M1120 228 L1150 450','s'],['M960 450 L1060 236','w']];
+function drawBelts(){$('#belts').innerHTML=BELTS.map(([d,k])=>k==='w'?`<path d="${d}" stroke="#3b8fc8" stroke-width="4" fill="none" class="flow" opacity=".8"/>`:k==='r'?`<path d="${d}" stroke="#8a847b" stroke-width="4" fill="none" class="flow"/>`:
+ `<path d="${d}" stroke="#5d656c" stroke-width="9" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${k==='s'?'#e5b45c':'#b7a98f'}" stroke-width="4.5" fill="none" class="flow" stroke-linecap="round"/>`).join('')+'<path d="M180 160 L420 160 L420 240 L180 240Z" fill="transparent"/>'}
+function drawSLD(){const eq=cfg.eq.filter(q=>q.role==='crusher'),n=eq.length+1,x0=150,x1=1150,dx=(x1-x0)/(n-1);let g=`<text x="40" y="40">11 kV utility supply</text><path d="M80 52V96" stroke="var(--ink)" stroke-width="3"/>
+ <circle cx="80" cy="112" r="16" fill="none" stroke="var(--ink)" stroke-width="2.5"/><circle cx="80" cy="134" r="16" fill="none" stroke="var(--ink)" stroke-width="2.5"/><text x="108" y="120">${fmt(cfg.txKVA)} kVA, 11 kV / 440 V</text>
+ <path d="M80 150V200" stroke="var(--ink)" stroke-width="3"/><g class="node" data-id="main"><rect class="hl" x="44" y="160" width="300" height="40" rx="6"/><rect x="62" y="168" width="36" height="24" rx="4" fill="var(--volt)"/><text x="108" y="186">M1 incomer · 2500/5A</text><text x="290" y="186" class="kv" id="sk-main">—</text></g>
+ <path d="M${x0-70} 214H${x1+20}" stroke="var(--ink)" stroke-width="6"/><text x="${x1-160}" y="204" class="lb">440 V busbar, 3φ 4W</text>`;
+ eq.concat([{id:'resid',name:'Screens, belts, washing, pumps, auxiliary',meter:'not metered',ct:'',kw:cfg.eq.filter(q=>q.role!=='crusher').reduce((s,q)=>s+q.kw,0)}]).forEach((q,i)=>{const x=x0+i*dx,r=q.id==='resid';
+  g+=`<g class="node" data-id="${r?'screen':q.id}"><rect class="hl" x="${x-60}" y="222" width="120" height="290" rx="8"/><path d="M${x} 214V470" stroke="var(--ink)" stroke-width="2.5" ${r?'stroke-dasharray="7 5"':''}/>
+  <path d="M${x-10} 250l20-14M${x-10} 262h20" stroke="var(--ink)" stroke-width="2.5"/><circle cx="${x}" cy="300" r="9" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+  ${r?'':`<rect x="${x+14}" y="318" width="40" height="28" rx="4" fill="var(--volt)"/><text x="${x+34}" y="337" text-anchor="middle" style="fill:#fff;font-size:13px;stroke:none">${esc(q.meter)}</text>`}
+  <circle cx="${x}" cy="440" r="26" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.5"/><text x="${x}" y="446" text-anchor="middle">M</text>
+  <text x="${x}" y="488" text-anchor="middle" style="font-size:14px">${esc(r?'Residual loads':q.short)}</text><text x="${x}" y="506" text-anchor="middle" class="lb">${esc(r?'≈'+fmt(q.kw)+' kW, unmetered':fmt(q.kw)+' kW · '+q.ct)}</text>
+  <text x="${x}" y="400" text-anchor="middle" class="kv" id="sk-${r?'resid':q.id}">—</text></g>`});
+ const sm=$('#sldMap');if(sm)sm.innerHTML=g}
+function curHour(){const d=D[D.length-1];return d.hrs[d.hrs.length-1]}
+function liveTick(){const h=curHour();live={};let tot=0;cfg.eq.forEach(q=>{live[q.id]=h.kw[q.id]*(1+.025*(Math.random()*2-1));tot+=live[q.id]});live.main=tot;
+ $('#liveKw').textContent=`Live ${fmt(tot)} kW`;
+ cfg.eq.forEach(q=>{const t=$('#pk-'+q.id);if(t)t.textContent=fmt(live[q.id])+' kW';const sd=$('#sd-'+q.id);if(sd)sd.style.fill=stCol(h.st[q.id]);
+  const nd=$(`#procMap .node[data-id="${q.id}"]`);if(nd&&q.id!=='conv')nd.setAttribute('class','node st-'+h.st[q.id]+(sel===q.id?' sel':''));const sk=$('#sk-'+q.id);if(sk)sk.textContent=fmt(live[q.id])+' kW'});
+ const v1=$('#pk-vsi1');if(v1)v1.textContent=fmt(live.vsi1a+live.vsi1b)+' kW';$('#pk-main').textContent=fmt(tot)+' kW';const sm=$('#sk-main');if(sm)sm.textContent=fmt(tot)+' kW';
+ const rs=$('#sk-resid');if(rs)rs.textContent=fmt(cfg.eq.filter(q=>q.role!=='crusher').reduce((s,q)=>s+live[q.id],0))+' kW';
+ $('#procMap').classList.toggle('stopped',!h.tph);
+ if(location.hash==='#cockpit'||!location.hash||location.hash==='#')updLive();if(location.hash==='#twin')renderTwin(true);if(location.hash==='#sld')sldTick()}
+function updLive(){const el=$('#livep');if(!el)return;const k=live[sel]||0,q=cfg.eq.find(x=>x.id===sel),h=curHour(),pf=sel==='main'?h.pf:(h.st[sel]==='load'?.95:h.st[sel]==='idle'?.73:0),V=[412,415,409].map(v=>v+Math.random()*4),I=k&&pf?k*1000/(1.732*414*pf):0;
+ el.innerHTML=[['kW',fmt(k,1)],['kVA',fmt(pf?k/pf:0,1)],['PF',pf?pf.toFixed(3):'—'],['V R/Y/B',V.map(v=>fmt(v)).join('/')],['I avg A',fmt(I)],['Hz',(49.9+Math.random()*.15).toFixed(2)],['Load',q?fmt(k/q.kw*100)+'%':fmt(k/(cfg.txKVA*.9)*100)+'% of TX']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}
+function renderDetail(){const id=sel,isMain=id==='main',q=cfg.eq.find(x=>x.id===id),a=A30,today=agg(D.slice(-1)),rate=a.rate;
+ const e=isMain?{k:a.kwh,lh:0,ih:0}:a.byEq[id],te=isMain?{k:today.kwh,lh:0,ih:0,ik:today.non}:today.byEq[id],h=curHour(),st=isMain?(h.tph?'load':'idle'):h.st[id];
+ const hrs=D[D.length-1].hrs,daily=D.map(d=>d.hrs.reduce((s,x)=>s+(isMain?x.tot:x.kw[id]),0));
+ const opp=OPP.filter(o=>o.eqs.includes(id)),drift=q&&q.drift,an=[];
+ if(!isMain){if(e.ik/e.k>.08)an.push(`${fmt(e.ik/e.k*100)}% of its energy is used with no material flowing (${fmt(e.ih/a.n,1)} h a day).`);
+  if(q.role==='crusher'&&e.lk/(e.lh||1)/q.kw<.62)an.push(`Average load only ${fmt(e.lk/(e.lh||1)/q.kw*100)}% of rated when crushing: under-utilised motor.`);
+  if(drift)an.push('Energy per tonne rising steadily through the month: wear signature.');
+  if(q.role==='utility')an.push('Runs through nights and Sundays when the plant is stopped.');}
+ else{an.push(`Peak demand ${fmt(a.md)} kVA; above contract on ${a.mdDays} days.`);an.push(`${fmt(a.nonP*100,1)}% of all energy used with zero output.`)}
+ if(!an.length)an.push('No abnormal pattern in the last 30 days.');
+ $('#det').innerHTML=`<div class="dc"><div class="hd"><div><h3 style="margin:0">${esc(eqName(id))}</h3><div class="small mute">${isMain?'Meter M1 · CT 2500/5A · 1600 kVA transformer':`${esc(q.meter)} · ${q.ct?'CT '+esc(q.ct)+' · ':''}${fmt(q.kw)} kW rated`}</div></div>
+  <span class="chip"><i style="background:${stCol(st)}"></i>${st==='load'?'On load':st==='idle'?'Idle':'Stopped'}</span></div>
+  <div style="margin-top:6px">${q&&q.role!=='crusher'?'<span class="tag t-e">Estimated · not sub-metered, add meter in phase 2</span>':'<span class="tag t-m">Measured</span>'}</div>
+  <div class="pgrid" id="livep"></div>
+  <div class="mini"><span>Today <b class="nw">${fmt(te.k)} kWh · ${inr(te.k*rate)}</b></span><span>30 days <b class="nw">${fmt(e.k)} kWh · ${inr(e.k*rate)}</b></span>${isMain?'':`<span>Share <b>${fmt(e.k/a.kwh*100,1)}%</b></span><span>Cost per tonne <b class="nw">₹${(e.k*rate/a.t).toFixed(2)}</b></span>`}</div>
+  ${isMain?'':`<div class="mini"><span>Today on load <b>${te.lh} h</b></span><span>Idle <b>${te.ih} h</b></span><span>30-day avg idle <b>${fmt(e.ih/a.n,1)} h/day</b></span></div>`}</div>
+  <div class="dc"><h3 style="font-size:16px;margin:0">Today, hourly kW</h3><div class="fig" id="dH"></div>
+  <h3 style="font-size:16px;margin:10px 0 0">Last 30 days, kWh a day</h3><div class="fig" id="dD"></div></div>
+  <div class="dc"><h3 style="font-size:16px;margin:0 0 4px">Abnormal patterns</h3><ul>${an.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+  <h3 style="font-size:16px;margin:10px 0 4px">Opportunities and actions</h3>${opp.length?`<ul>${opp.map(o=>`<li><b>${esc(o.title)}</b>: ${inr(o.money)} a month (plant level). ${esc(o.act)}</li>`).join('')}</ul>`:'<p class="small mute">No open opportunity.</p>'}</div>`;
+ updLive();
+ combo($('#dH'),{labels:hrs.map(x=>String(x.h).padStart(2,'0')),bars:[{v:hrs.map(x=>(isMain?(x.tph?x.tot:0):(x.st[id]==='load'?x.kw[id]:0))),color:css('ok')},{v:hrs.map(x=>(isMain?(x.tph?0:x.tot):(x.st[id]==='load'?0:x.kw[id]))),color:css('idle')}],tip:i=>`${hrs[i].h}:00 · ${fmt(isMain?hrs[i].tot:hrs[i].kw[id])} kW`});
+ combo($('#dD'),{labels:D.map(dl),bars:[{v:daily,color:css('volt')}],tip:i=>`${dl(D[i])} · ${fmt(daily[i])} kWh`});
+ $$('#procMap .node,#sldMap .node').forEach(n=>n.classList.toggle('sel',n.dataset.id===id));}
+function pick(id){if(id==='resid')id='screen';sel=id;renderDetail();if(innerWidth<1000)$('#det').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})}
+
+/* ---------- crusher twin ---------- */
+const TW=[{id:'jaw1',ids:['jaw1'],type:'jaw'},{id:'jaw2',ids:['jaw2'],type:'jaw'},{id:'cone',ids:['cone'],type:'cone'},{id:'vsi1',ids:['vsi1a','vsi1b'],type:'vsi'},{id:'vsi2',ids:['vsi2'],type:'vsi'}];
+function twinSvg(type){const rocks=Array.from({length:7},(_,i)=>`<circle class="fall" cx="${282+((i*37)%70)}" cy="70" r="${6+(i%3)*3}" fill="url(#tRock)" style="animation-delay:${(i*.16).toFixed(2)}s"/>`).join('');
+ const defs=`<defs><linearGradient id="tBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#df981a"/></linearGradient><linearGradient id="tSteel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef2f5"/><stop offset="1" stop-color="#8d9aa5"/></linearGradient><linearGradient id="tRock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cbc5bb"/><stop offset="1" stop-color="#7d776e"/></linearGradient><linearGradient id="tSand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4d9a0"/><stop offset="1" stop-color="#cf973f"/></linearGradient></defs>`;
+ const ground=`<path d="M0 360 Q320 345 640 358 V400 H0Z" style="fill:light-dark(#e7dac3,#2a2e32)"/><path d="M200 362 Q320 300 440 362Z" fill="${type==='vsi'?'url(#tSand)':'url(#tRock)'}"/>`;
+ if(type==='jaw')return defs+ground+`<g><rect x="190" y="90" width="230" height="190" rx="10" fill="url(#tBody)" stroke="#94650f" stroke-width="2"/><rect x="190" y="90" width="230" height="22" fill="#e9a72a"/>
+  <polygon points="236,112 292,112 300,262 270,262" fill="#3b4045"/><g class="swing"><polygon points="318,112 378,112 340,262 318,262" fill="#585e64"/></g><path d="M300 262 L318 262 L322 300 L296 300Z" fill="#3b4045"/>${rocks}
+  <g class="spin"><circle cx="440" cy="150" r="62" fill="url(#tSteel)" stroke="#5c6670" stroke-width="4"/><circle cx="440" cy="150" r="14" fill="#5c6670"/><path d="M440 92v116M382 150h116M399 109l82 82M481 109l-82 82" stroke="#5c6670" stroke-width="6"/></g>
+  <rect x="470" y="250" width="110" height="56" rx="8" fill="#2f5f96"/><rect x="476" y="258" width="98" height="8" fill="#5c8ccc"/><path d="M470 270 L440 205" stroke="#2b2f33" stroke-width="5"/>
+  <rect x="150" y="280" width="310" height="16" fill="#6f7b85"/></g>`;
+ if(type==='cone')return defs+ground+`<g><polygon points="200,300 440,300 420,160 220,160" fill="url(#tBody)" stroke="#94650f" stroke-width="2"/><polygon points="230,160 410,160 380,110 260,110" fill="#e9a72a" stroke="#94650f"/>
+  <g class="shake"><polygon points="250,250 320,120 390,250" fill="url(#tSteel)" stroke="#5c6670" stroke-width="3"/></g><path d="M240 160 L250 250M400 160 L390 250" stroke="#3b4045" stroke-width="10"/>${rocks}
+  <rect x="460" y="240" width="110" height="56" rx="8" fill="#2f5f96"/><rect x="466" y="248" width="98" height="8" fill="#5c8ccc"/><path d="M460 268 L420 268" stroke="#2b2f33" stroke-width="7"/>
+  </g>`;
+ const fl=Array.from({length:12},(_,i)=>{const a=i/12*Math.PI*2;return `<circle class="fly" cx="320" cy="200" r="4" fill="#c9a061" style="--dx:${(Math.cos(a)*120).toFixed(0)}px;--dy:${(Math.sin(a)*70).toFixed(0)}px;animation-delay:${(i*.07).toFixed(2)}s"/>`}).join('');
+ return defs+ground+`<g><rect x="190" y="120" width="260" height="190" rx="8" fill="url(#tBody)" stroke="#94650f" stroke-width="2"/><ellipse cx="320" cy="120" rx="130" ry="30" fill="#e9b84a" stroke="#94650f" stroke-width="2"/>
+  <ellipse cx="320" cy="200" rx="118" ry="64" fill="#3b4045"/><ellipse cx="320" cy="200" rx="104" ry="54" fill="none" stroke="#7a8088" stroke-width="6" stroke-dasharray="14 8"/>${fl}
+  <g class="spin"><ellipse cx="320" cy="200" rx="52" ry="30" fill="url(#tSteel)" stroke="#5c6670" stroke-width="3"/><path d="M268 200h104M320 170v60" stroke="#5c6670" stroke-width="7"/></g>
+  <rect x="300" y="40" width="40" height="80" fill="#6f7b85"/>${rocks.replace(/cy="70"/g,'cy="30"')}
+  <rect x="470" y="250" width="110" height="56" rx="8" fill="#2f5f96"/><rect x="476" y="258" width="98" height="8" fill="#5c8ccc"/>
+  </g>`}
+function twinData(t,hi){const d=D[D.length-1],hrs=d.hrs,qs=t.ids.map(i=>cfg.eq.find(q=>q.id===i)),h=hrs[hi];
+ const kw=t.ids.reduce((s,i)=>s+(hi===hrs.length-1&&live[i]!=null?live[i]:h.kw[i]),0),rated=qs.reduce((s,q)=>s+q.kw,0),share=qs.reduce((s,q)=>s+(q.share||0),0),rtph=qs.reduce((s,q)=>s+(q.rtph||0),0);
+ const st=h.st[t.ids[0]],tph=st==='load'?h.tph*share:0,pf=st==='load'?.95:st==='idle'?.73:0;
+ let lh=0,ih=0,tt=0,kk=0;hrs.forEach(x=>{if(x.st[t.ids[0]]==='load'){lh++;tt+=x.tph*share;kk+=t.ids.reduce((s,i)=>s+x.kw[i],0)}else if(x.st[t.ids[0]]==='idle'){ih++;kk+=t.ids.reduce((s,i)=>s+x.kw[i],0)}});
+ const sched=hrs.filter(x=>x.sh!=='C').length||1,Av=Math.min(1,(lh+ih)/sched),U=(lh+ih)?lh/(lh+ih):0,Pf=lh?Math.min(1,tt/lh/rtph):0;
+ return {qs,kw,rated,share,rtph,st,tph,pf,lh,ih,tt,kk,Av,U,Pf,cpi:Av*U*Pf,amp:pf?kw*1000/(1.732*414*pf):0}}
+function renderTwin(tick){const t=TW.find(x=>x.id===twinSel),d=D[D.length-1],hrs=d.hrs,hi=twinHour==null?hrs.length-1:twinHour,x=twinData(t,hi),q0=x.qs[0];
+ if(!tick){$('#twinSvg').innerHTML=twinSvg(t.type);
+  $('#picks').innerHTML=TW.map(w=>{const s=curHour().st[w.ids[0]];return `<button data-tw="${w.id}" aria-pressed="${w.id===twinSel}"><i style="background:${stCol(s)}"></i>${esc(w.ids.length>1?'VSI 1 (2 motors)':cfg.eq.find(q=>q.id===w.ids[0]).name)}</button>`}).join('');
+  $('#ribbon').innerHTML=Array.from({length:24},(_,i)=>{const h=hrs[i],s=h?h.st[t.ids[0]]:'none';return `<button data-h="${i}" class="${i===hi?'cur':''}" style="background:${s==='load'?css('ok'):s==='idle'?css('idle'):s==='off'?css('line'):'transparent;outline:1px dashed var(--line)'}" ${h?'':'disabled'} aria-label="${i}:00 ${s}" data-tip="${i}:00 · ${s==='load'?'crushing '+fmt(h.tph*x.share)+' t/h':s==='idle'?'idle running':s==='off'?'stopped':'not yet'}"></button>`}).join('');
+  const tl=hrs.map(h=>h.st[t.ids[0]]==='load'?h.tph*x.share:0);
+  combo($('#chTph'),{labels:hrs.map(h=>String(h.h).padStart(2,'0')),bars:[{v:tl,color:css('sand')}],line:{v:hrs.map(h=>t.ids.reduce((s,i)=>s+h.kw[i],0)),color:css('volt')},tip:i=>`${hrs[i].h}:00 · ${fmt(tl[i])} t/h · ${fmt(t.ids.reduce((s,id)=>s+hrs[i].kw[id],0))} kW`});
+  $('#rings').innerHTML=ring(x.Av,'Availability')+ring(x.U,'Utilisation')+ring(x.Pf,'Performance')+ring(x.cpi,'Productivity index');
+  curve(t,x)}
+ $('#twinBox').className='twin st-'+x.st;$('#twinName').textContent=(t.ids.length>1?'VSI 1, two motors':q0.name)+` at ${String(hrs[hi].h).padStart(2,'0')}:00${hi===hrs.length-1?' (live)':''}`;
+ $('#twinBadge').innerHTML=`<span class="chip"><i style="background:${stCol(x.st)}"></i>${x.st==='load'?'Crushing':x.st==='idle'?'Idle, no feed':'Stopped'}</span><span class="chip">${esc(q0.stage)} stage · ${{jaw:'fixed jaw, swing jaw, flywheel',cone:'mantle, concave, eccentric',vsi:'rotor, anvil ring, rock-on-rock'}[t.type]}</span><span class="chip">${esc(x.qs.map(q=>q.meter).join(' + '))}</span>`;
+ const lp=x.kw/x.rated;
+ $('#twinM').innerHTML=[['Power',fmt(x.kw)+' kW'],['Motor current',fmt(x.amp)+' A'],['Load on motor',fmt(lp*100)+'%'],['Throughput (est.)',fmt(x.tph)+' t/h'],['Energy per tonne',x.tph?(x.kw/x.tph).toFixed(2)+' kWh/t':'—'],['Power factor',x.pf?x.pf.toFixed(2):'—'],['Today crushed',fmt(x.tt)+' t'],['Run / idle today',x.lh+' h / '+x.ih+' h'],['Cost today',inr(x.kk*A30.rate)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+ const td=agg(D.slice(-1)),tgt=cfg.ratedTPH*.92*14*(hrs.length/24),run=TW.filter(w=>curHour().st[w.ids[0]]==='load').length,ch=curHour(),ps=cfg.product;
+ $('#mstrip').innerHTML=`<div><span>Mine output today</span><b>${fmt(td.t)} t</b><div class="prog"><i style="width:${Math.min(100,td.t/(cfg.ratedTPH*.92*14)*100)}%"></i></div><span class="small">${fmt(td.t/(cfg.ratedTPH*.92*14)*100)}% of ${fmt(cfg.ratedTPH*.92*14)} t daily target</span></div>
+  <div><span>Plant throughput now</span><b>${fmt(ch.tph)} t/h</b><span class="small">Rated ${fmt(cfg.ratedTPH)} t/h</span></div>
+  <div><span>Crushers on load</span><b>${run} of ${TW.length}</b><span class="small">${ch.tph?'Shift '+ch.sh+' running':'Plant not producing'}</span></div>
+  <div><span>Plant energy per tonne</span><b>${td.t?td.sec.toFixed(2):'—'} kWh/t</b><span class="small">₹${td.t?td.cpt.toFixed(1):'—'} per tonne today</span></div>
+  <div><span>Product split today</span><b style="font-size:20px;white-space:normal;line-height:1.25">${Object.entries(ps).map(([k,v])=>`${esc(k)} ${fmt(td.t*v)}`).join(' · ')}</b><span class="small">tonnes (estimated)</span></div>`}
+function curve(t,x){const q=x.qs,idle=q.reduce((s,z)=>s+z.kw*z.idle,0)/x.rated,full=q.reduce((s,z)=>s+z.kw*z.lf,0)/x.rated,f0=40,F=[];for(let f=f0;f<=110;f+=2)F.push(f);
+ const sec=f=>{const fr=f/100,p=x.rated*(idle+(full/.92-idle)*fr*(1+(fr>.95?(fr-.95)*5:0))),tph=x.rtph*fr*(fr>1?1-(fr-1)*1.5:1);return p/tph};
+ const v=+$('#feed').value,cur=x.lh?Math.round(x.tt/x.lh/x.rtph*100):80,i=F.findIndex(f=>f>=v);
+ $('#feedLab').textContent=`Feed ${v}% of rated (${fmt(x.rtph*v/100)} t/h)`;
+ lines($('#chCurve'),{labels:F.map(f=>f+'%'),series:[{v:F.map(sec),color:css('volt')}],min:Math.floor(Math.min(...F.map(sec))*.9),band:[F.indexOf(76),F.indexOf(92)],bandLabel:'Sweet spot',mark:{i:Math.max(0,i),v:sec(F[Math.max(0,i)]),label:sec(F[Math.max(0,i)]).toFixed(2)+' kWh/t'},yf:z=>z.toFixed(1),dots:[{i:Math.max(0,F.findIndex(f=>f>=cur)),v:sec(F[Math.max(0,F.findIndex(f=>f>=cur))]),c:'var(--sand)',tip:'Today average feed'}]});
+ const dlt=(sec(Math.min(108,Math.max(42,cur)))-sec(v))*x.tt/(x.lh||1)*14*26*12*A30.rate;
+ $('#feedOut').textContent=x.lh?(dlt>0?`At ${v}% feed this crusher would save about ${inr(dlt)} a year vs today's ${cur}% average.`:`At ${v}% feed this crusher would cost about ${inr(-dlt)} more a year vs today's ${cur}% average.`):'Crusher has not run today; showing the design curve.'}
+
+/* ---------- leakage ---------- */
+function renderLeak(){const tot=OPP.reduce((s,o)=>s+o.money,0),mx=OPP[0].money;
+ $('#lkTitle').textContent=`${inr(tot)} a month in hidden losses, ${inr(tot*12)} a year`;
+ $('#opps').innerHTML=OPP.map(o=>`<div class="opp"><div><span class="tag ${o.kind==='Estimated'?'t-e':'t-m'}">${o.kind}</span> <span class="tag t-a">${esc(o.cat)}</span><h3 style="margin-top:6px">${esc(o.title)}</h3><p>${esc(o.what)}</p><p><b>Action:</b> ${esc(o.act)}</p>${o.basis?`<p class="small mute">Basis: ${esc(o.basis)}</p>`:`<p class="small mute">Basis: ${fmt(o.avoid*100)}% of ${fmt(o.kwh)} kWh a month avoidable</p>`}</div>
+  <div class="m"><b>${inr(o.money)}</b><span>a month · ${inr(o.money*12)} a year</span><br><span>${fmt(o.money/A30.rate)} kWh a month</span></div><div class="bar"><i style="width:${o.money/mx*100}%"></i></div></div>`).join('');
+ const days=D.slice(-21),mk=Math.max(...days.flatMap(d=>d.hrs.map(h=>h.tot)));
+ $('#heat').innerHTML='<span></span>'+Array.from({length:24},(_,h)=>`<span style="text-align:center">${h%3?'':h}</span>`).join('')+days.map(d=>`<span>${d.dt.toLocaleDateString('en-IN',{weekday:'short',day:'numeric'})}</span>`+Array.from({length:24},(_,h)=>{const x=d.hrs[h];if(!x)return '<i style="background:transparent"></i>';const a=(.15+.85*x.tot/mk).toFixed(2);return `<i style="background:color-mix(in srgb,var(--${x.tph?'volt':'ore'}) ${a*100}%,transparent)" data-tip="${dl(d)} ${h}:00\n${fmt(x.tot)} kW · ${x.tph?fmt(x.tph)+' t/h':'no output'}"></i>`}).join('')).join('');
+ const S=A30.bySh,nm={A:`Shift A (${cfg.shifts.A[0]}–${cfg.shifts.A[1]})`,B:`Shift B (${cfg.shifts.B[0]}–${cfg.shifts.B[1]})`,C:'Night / off'};
+ $('#shiftT').innerHTML='<tr><th>Shift</th><th>kWh</th><th>Tonnes</th><th>kWh/t</th><th>Non-prod.</th></tr>'+['A','B','C'].map(k=>`<tr><td>${nm[k]}</td><td>${fmt(S[k].k)}</td><td>${fmt(S[k].t)}</td><td>${S[k].t?(S[k].k/S[k].t).toFixed(2):'—'}</td><td>${fmt(S[k].non/S[k].k*100)}%</td></tr>`).join('');
+ $('#loadT').innerHTML='<tr><th>Motor</th><th>Rated kW</th><th>Avg load</th><th>Idle h/day</th><th>Flag</th></tr>'+cfg.eq.filter(q=>q.role==='crusher').map(q=>{const e=A30.byEq[q.id],l=e.lk/(e.lh||1)/q.kw;return `<tr><td>${esc(q.short)}</td><td>${fmt(q.kw)}</td><td>${fmt(l*100)}%</td><td>${fmt(e.ih/A30.n,1)}</td><td>${l<.62?'<span class="tag t-a">Under-loaded</span>':l>.9?'<span class="tag t-a">Overloaded</span>':'<span class="tag t-m">OK</span>'}</td></tr>`}).join('')}
+
+/* ---------- benchmark ---------- */
+function renderBench(){const a=R,ds=D,dk=d=>d.hrs.reduce((s,h)=>s+h.tot,0),dt=d=>d.hrs.reduce((s,h)=>s+h.tph,0);
+ scatter($('#chScatter'),{xl:'Tonnes produced per day',yl:'kWh per day',pts:ds.filter(d=>!d.today).map(d=>({x:dt(d),y:dk(d),fit:dt(d)>0,c:dt(d)?css('volt'):css('off'),tip:`${dl(d)}\n${fmt(dt(d))} t · ${fmt(dk(d))} kWh`})),onFit:(i,b)=>{$('#scTitle').textContent=`Every day starts with about ${sh(i)} kWh of fixed load, then ${b.toFixed(2)} kWh per extra tonne`}});
+ let rows=[];const mk=(l,x)=>({l,x:agg(x)});
+ if(per==='d')rows=ds.slice(-10).reverse().map(d=>mk(d.dt.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}),[d]));
+ else if(per==='w'){for(let k=0;k<4;k++){const s=ds.slice(Math.max(0,ds.length-7*(k+1)),ds.length-7*k);if(s.length)rows.push(mk(`${dl(s[0])} – ${dl(s[s.length-1])}`,s))}}
+ else{const g={};ds.forEach(d=>{const k=d.dt.toLocaleDateString('en-IN',{month:'long',year:'numeric'});(g[k]=g[k]||[]).push(d)});rows=Object.entries(g).map(([k,v])=>mk(k+(v.length<28?` (${v.length} days)`:''),v)).reverse()}
+ $('#perT').innerHTML='<tr><th>Period</th><th>kWh</th><th>Tonnes</th><th>kWh/t</th><th>₹/t</th></tr>'+rows.map(r=>`<tr><td class="w">${esc(r.l)}</td><td>${fmt(r.x.kwh)}</td><td>${fmt(r.x.t)}</td><td>${r.x.t?r.x.sec.toFixed(2):'—'}</td><td>${r.x.t?r.x.cpt.toFixed(1):'—'}</td></tr>`).join('');
+ const S=a.bySh,ks=['A','B'].filter(k=>S[k].t),sv=ks.map(k=>S[k].k/S[k].t);
+ combo($('#chShift'),{labels:ks.map(k=>'Shift '+k),bars:[{v:sv,color:css('volt')}],tip:i=>`Shift ${ks[i]}\n${sv[i].toFixed(2)} kWh/t incl. idle\n${fmt(S[ks[i]].t)} t`});
+ const ord=cfg.eq.slice().sort((x,y)=>a.byEq[y.id].k-a.byEq[x.id].k),mx=a.byEq[ord[0].id].k;
+ $('#eqCost').innerHTML=ord.map((q,i)=>`<div class="r" data-go="${q.id}" tabindex="0" role="button"><span>${esc(q.short)}</span><div class="t"><i style="width:${a.byEq[q.id].k/mx*100}%;background:${PAL[i%PAL.length]}"></i></div><b>${inr(a.byEq[q.id].k*a.rate)}</b></div>`).join('');
+ const st={Primary:0,Secondary:0,Tertiary:0,'Screens & conveyors':0,'Washing & water':0,Utilities:0};cfg.eq.forEach(q=>{const k=a.byEq[q.id].k,s=q.role==='crusher'?q.stage:q.id==='screen'||q.id==='conv'?'Screens & conveyors':q.id==='aux'?'Utilities':'Washing & water';st[s]=(st[s]||0)+k});
+ const T=a.t||1,ent=Object.entries(st).map(([k,v])=>[k,v/T]).concat([['Plant',a.sec]]);
+ $('#bench').innerHTML=ent.map(([k,v])=>{const b=BENCH[k]||[0,0],max=Math.max(v,b[1])*1.25||1,ok=v>=b[0]*.9&&v<=b[1];return `<div class="r"><span>${esc(k)}</span><div class="trk"><div class="band" style="left:${b[0]/max*100}%;width:${(b[1]-b[0])/max*100}%"></div><div class="mk" style="left:calc(${Math.min(100,v/max*100)}% - 2px);background:${ok?'var(--ink)':'var(--ore)'}"></div></div><b style="color:${ok?'inherit':'var(--ore)'}">${v.toFixed(2)}</b></div>`}).join('');
+ const route={'M-Sand':{crusher:1,Tertiary:1,screen:1,conv:1,wash:1,pump:1,aux:1},'P-Sand':{crusher:1,Tertiary:1.35,screen:1.2,conv:1,wash:1.4,pump:1.4,aux:1},'Aggregates':{crusher:1,Tertiary:0,screen:.9,conv:1,wash:0,pump:0,aux:1}},P=cfg.product,pk={};
+ Object.keys(P).forEach(p=>pk[p]=0);
+ cfg.eq.forEach(q=>{const key=q.stage==='Tertiary'?'Tertiary':q.role==='crusher'?'crusher':q.id;const w={};let ws=0;Object.keys(P).forEach(p=>{const f=(route[p]||{})[key];w[p]=P[p]*(f==null?1:f);ws+=w[p]});Object.keys(P).forEach(p=>pk[p]+=ws?a.byEq[q.id].k*w[p]/ws:0)});
+ $('#prodT').innerHTML='<tr><th>Product</th><th>Share</th><th>Tonnes</th><th>kWh</th><th>kWh/t</th><th>₹/t</th></tr>'+Object.keys(P).map(p=>{const t=a.t*P[p];return `<tr><td>${esc(p)}</td><td>${fmt(P[p]*100)}%</td><td>${fmt(t)}</td><td>${fmt(pk[p])}</td><td>${t?(pk[p]/t).toFixed(2):'—'}</td><td>${t?'₹'+(pk[p]/t*a.rate).toFixed(1):'—'}</td></tr>`}).join('');
+ $('#bmTitle').textContent=`Plant runs at ${a.sec.toFixed(2)} kWh per tonne, ${a.sec>BENCH.Plant[1]?fmt((a.sec/BENCH.Plant[1]-1)*100)+'% above':'within'} the indicative band`}
+
+/* ---------- ROI ---------- */
+const RIN=[['kwh','Monthly electricity consumption','kWh',50000,900000,1000],['rate','Electricity tariff (blended)','₹/kWh',4,14,.05],['t','Monthly production','tonnes',10000,150000,500],['meters','Number of smart meters','meters',1,40,1],['pct','Target energy saving','%',1,25,.5],['cost','EMS implementation cost','₹',100000,3000000,10000],['amc','Annual software and support','₹/yr',0,500000,5000]];
+function roiDefaults(){const m=30/A30.n,mo=OPP.reduce((s,o)=>s+o.money,0);return {kwh:Math.round(A30.kwh*m/1000)*1000,rate:+A30.rate.toFixed(2),t:Math.round(A30.t*m/500)*500,meters:7,pct:Math.min(20,Math.max(3,Math.round(mo/(A30.cost*m)*.6*200)/2)),cost:650000,amc:120000}}
+function roiCalc(v){const bill=v.kwh*v.rate,sc=[['Conservative',.6],['Expected',1],['Stretch',1.5]].map(([n,f])=>{const p=v.pct*f/100,ms=bill*p,net=ms-v.amc/12;return {n,p,ms,ys:ms*12,pay:net>0?v.cost/net:Infinity,y1:ms*12-v.cost-v.amc,roi3:(ms*36-v.cost-3*v.amc)/(v.cost+3*v.amc),cpt0:bill/v.t,cpt1:bill*(1-p)/v.t,co2:v.kwh*p*12*cfg.co2/1000}});return {bill,sc,pay:sc[1].pay}}
+function renderROI(){if(!roi)roi=roiDefaults();
+ if(!$('#roiIn').children.length)$('#roiIn').innerHTML=RIN.map(([k,l,u,mn,mx,s])=>`<label for="ri-${k}">${l} <span class="mute small">(${u})</span><input type="number" id="ri-${k}" data-k="${k}" min="${mn}" max="${mx}" step="${s}"><input type="range" id="rr-${k}" data-k="${k}" min="${mn}" max="${mx}" step="${s}" aria-label="${l}"></label>`).join('')+'<p class="small mute" id="mtrNote" style="margin:0"></p>';
+ RIN.forEach(([k])=>{if(document.activeElement!==$('#ri-'+k))$('#ri-'+k).value=roi[k];$('#rr-'+k).value=roi[k]});
+ const c=roiCalc(roi),e=c.sc[1];
+ $('#mtrNote').textContent=`${roi.meters} meters at ${inr(roi.cost/roi.meters)} each, all-in. JKR SLD has 7 meters covering about ${fmt(cfg.eq.filter(q=>q.role==='crusher').reduce((s,q)=>s+A30.byEq[q.id].k,0)/A30.kwh*100)}% of energy; adding meters on screens, belts, washing and pumps covers the rest.`;
+ $('#roiOut').innerHTML=`<div class="big"><span>Expected annual saving</span><b>${inr(e.ys)}</b><span>${inr(e.ms)} a month at ${fmt(roi.pct,1)}% of a ${inr(c.bill)} monthly bill</span></div>
+  <div><span>Payback period</span><b>${isFinite(e.pay)?fmt(e.pay,1)+' months':'Not reached'}</b></div><div><span>3-year return on investment</span><b>${fmt(e.roi3*100)}%</b></div>
+  <div><span>Net benefit, year 1</span><b>${inr(e.y1)}</b></div><div><span>Net benefit, 3 years</span><b>${inr(e.ys*3-roi.cost-roi.amc*3)}</b></div>
+  <div><span>Cost per tonne</span><b>₹${e.cpt0.toFixed(1)} → ₹${e.cpt1.toFixed(1)}</b></div><div><span>Carbon avoided</span><b>${fmt(e.co2)} tCO₂/yr</b></div>`;
+ $('#scenT').innerHTML='<tr><th>Scenario</th><th>Saving</th><th>Per year</th><th>Payback</th><th>₹/t after</th></tr>'+c.sc.map(s=>`<tr><td>${s.n}</td><td>${fmt(s.p*100,1)}%</td><td>${inr(s.ys)}</td><td>${isFinite(s.pay)?fmt(s.pay,1)+' mo':'—'}</td><td>₹${s.cpt1.toFixed(1)}</td></tr>`).join('');
+ const M=Array.from({length:37},(_,i)=>i),cf=s=>M.map(i=>-roi.cost+i*(s.ms-roi.amc/12)),cols=[css('off'),css('ok'),css('sand')];
+ lines($('#chCash'),{labels:M.map(i=>'M'+i),series:c.sc.map((s,k)=>({v:cf(s),color:cols[k],w:k===1?3.5:2})),yf:v=>inr(v).replace('₹',''),mark:isFinite(e.pay)&&e.pay<=36?{i:Math.ceil(e.pay),v:cf(e)[Math.ceil(e.pay)],label:`Payback month ${Math.ceil(e.pay)}`}:null})}
+
+/* ---------- insights ---------- */
+function insights(){const a=R,o=k=>OPP.find(x=>x.id===k),L=[];
+ L.push({kind:'Measured',g:'cost',s:`Your crushers, screens and belts consumed ${fmt(A30.idleCr)} kWh with no feed in the last 30 days.`,b:`That is ${inr(A30.idleCr*A30.rate)} spent on crushers turning empty at start-up, breaks and breakdown waits.`});
+ L.push({kind:'Measured',g:'cost',s:`${fmt(a.nonP*100,1)}% of electricity in this period was used during non-production hours.`,b:`${fmt(a.non)} kWh drawn when the plant produced nothing: pumps, lights, compressor, belt overrun.`});
+ const v=o('vsi2');L.push({kind:'Measured',g:'prod',s:v.title+'.',b:v.what});
+ L.push({kind:'Estimated',g:'cost',s:`Optimising idle running could cut annual electricity spend by about ${inr(o('idle').money*12)}.`,b:'Based on 60% of measured idle energy being avoidable with feeder interlocks and auto-stop.'});
+ const r7=roiCalc({...roiDefaults(),pct:7}).sc[1];L.push({kind:'Estimated',g:'cost',s:`Reducing specific energy by 7% would lower cost per tonne from ₹${r7.cpt0.toFixed(1)} to ₹${r7.cpt1.toFixed(1)}.`,b:`Worth ${inr(r7.ys)} a year on current production.`});
+ L.push({kind:'Measured',g:'cost',s:`Maximum demand reached ${fmt(A30.md)} kVA, ${fmt(A30.mdU*100)}% of contract demand, at the morning start.`,b:`Exceeded contract demand on ${A30.mdDays} days. Staggered starts are worth about ${inr(o('md').money)} a month.`});
+ const sh=o('shift');L.push({kind:'Estimated',g:'prod',s:sh.title+'.',b:sh.what});
+ const j=o('jaw2');L.push({kind:'Measured',g:'prod',s:j.title+'.',b:j.what});
+ L.push({kind:'Measured',g:'prod',s:`The plant needs about ${sh2(A30)} kWh a day before the first tonne is crushed.`,b:'Fixed load from pumps, utilities and idle running: the higher the daily output, the lower the cost per tonne.'});
+ return L}
+function sh2(a){const ds=D.filter(d=>!d.today&&!d.off),x=ds.map(d=>d.hrs.reduce((s,h)=>s+h.tph,0)),y=ds.map(d=>d.hrs.reduce((s,h)=>s+h.tot,0)),n=x.length,mx=x.reduce((s,v)=>s+v,0)/n,my=y.reduce((s,v)=>s+v,0)/n,b=x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0)/(x.reduce((s,v)=>s+(v-mx)**2,0)||1);return sh(Math.max(0,my-b*mx))}
+function renderIns(){$('#insL').innerHTML=insights().filter(x=>insF==='all'||x.kind===insF||x.g===insF).map(x=>`<div class="insc"><span class="tag ${x.kind==='Measured'?'t-m':'t-e'}">${x.kind} ${x.kind==='Measured'?'finding':'saving'}</span> <span class="tag t-a">${x.g==='cost'?'Cost':'Production'}</span><q>${esc(x.s)}</q><p>${esc(x.b)}</p></div>`).join('')}
+
+/* ---------- report ---------- */
+function reportData(){const a=A30,c=roiCalc(roi||roiDefaults()),e=c.sc[1],tot=OPP.reduce((s,o)=>s+o.money,0);return {a,c,e,tot}}
+function renderReport(){const {a,c,e,tot}=reportData();const today=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'});
+ $('#doc').innerHTML=`<p class="small mute" style="margin:0">Prepared ${today} · 3Gi Vista Power, powered by 3Gi Automation · Demo with simulated data, to be replaced by JKR's measured data</p>
+ <h1 style="font-size:36px;margin-top:8px">JKR M-Sand: ${inr(e.ys)} a year from energy intelligence</h1>
+ <p><b>Ask:</b> approve EMS 1.0 on the 7-meter SLD at ${inr(roi?roi.cost:650000)}. Expected payback is ${isFinite(e.pay)?fmt(e.pay,1)+' months':'not reached'}, and electricity cost falls from ₹${e.cpt0.toFixed(1)} to ₹${e.cpt1.toFixed(1)} per tonne.</p>
+ <h2>See: where the electricity goes</h2><p>In the last ${a.n} days the plant used ${fmt(a.kwh)} kWh costing ${inr(a.cost)} to produce ${fmt(a.t)} tonnes: ${a.sec.toFixed(2)} kWh and ₹${a.cpt.toFixed(1)} per tonne. Crushers draw ${fmt(cfg.eq.filter(q=>q.role==='crusher').reduce((s,q)=>s+a.byEq[q.id].k,0)/a.kwh*100)}% of energy; the VSIs alone ${fmt(['vsi1a','vsi1b','vsi2'].reduce((s,k)=>s+(a.byEq[k]?a.byEq[k].k:0),0)/a.kwh*100)}%.</p>
+ <h2>Analyse: where money is lost</h2><div class="scroll"><table><tr><th>Opportunity</th><th>Type</th><th>₹ a month</th></tr>${OPP.map(o=>`<tr><td class="w">${esc(o.title)}</td><td class="w">${o.kind}</td><td class="nw">${inr(o.money)}</td></tr>`).join('')}<tr><td class="w"><b>Total</b></td><td></td><td class="nw"><b>${inr(tot)}</b></td></tr></table></div>
+ <h2>Save: the business case</h2><div class="scroll"><table><tr><th>Scenario</th><th>Saving</th><th>Per year</th><th>Payback</th><th>3-yr ROI</th></tr>${c.sc.map(s=>`<tr><td>${s.n}</td><td>${fmt(s.p*100,1)}%</td><td>${inr(s.ys)}</td><td>${isFinite(s.pay)?fmt(s.pay,1)+' mo':'—'}</td><td>${fmt(s.roi3*100)}%</td></tr>`).join('')}</table></div>
+ <h2>First 90 days</h2><ol><li>Stagger crusher starts and set a 95% maximum-demand alarm.</li><li>Feeder interlock and no-load auto-stop on all crushers; stop, not idle, through breaks.</li><li>Pump scheduling and Sunday shutdown list; night base-load alarm.</li><li>Inspect VSI 2 rotor tips and anvils; balance Jaw 1 and Jaw 2 feed.</li><li>Daily shift energy scorecard; connect weighbridge for measured tonnes.</li></ol>
+ <p class="small mute">Assumptions: tariff ₹${cfg.energyRate}/kWh energy, ₹${cfg.demandRate}/kVA demand on ${fmt(cfg.cd)} kVA contract, ${fmt(cfg.tax*100)}% duty; emission factor ${cfg.co2} kg CO₂/kWh. Meter 5 and 6 CT ratios to be confirmed before installation.</p>`}
+function summaryText(){const {a,e,tot}=reportData();return `JKR M-Sand · Energy business case (3Gi Vista Power by 3Gi Automation, demo data)\nLast ${a.n} days: ${fmt(a.kwh)} kWh, ${inr(a.cost)}, ${fmt(a.t)} t, ${a.sec.toFixed(2)} kWh/t, ₹${a.cpt.toFixed(1)}/t\nLeakage: ${inr(tot)} a month\n${OPP.map(o=>`- ${o.title}: ${inr(o.money)}/month (${o.kind})`).join('\n')}\nExpected saving ${inr(e.ys)} a year, payback ${isFinite(e.pay)?fmt(e.pay,1)+' months':'n/a'}, cost per tonne ₹${e.cpt0.toFixed(1)} → ₹${e.cpt1.toFixed(1)}`}
+let jsp=null;function loadPdf(){return jsp||(jsp=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=()=>ok(window.jspdf.jsPDF);s.onerror=no;document.head.appendChild(s)}))}
+async function makePdf(){const J=await loadPdf(),doc=new J({unit:'mm',format:'a4'}),{a,c,e,tot}=reportData(),R2=x=>inr(x).replace('₹','Rs ').replace('−','-');let y=18;
+ const t=(s,sz=10,b=false,col=[28,30,32])=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(...col);doc.splitTextToSize(s.replace(/₹/g,'Rs ').replace(/[→]/g,'to').replace(/[−–]/g,'-').replace(/·/g,'|').replace(/CO₂/g,'CO2'),180).forEach(l=>{if(y>282){doc.addPage();y=18}doc.text(l,15,y);y+=sz*.45})};
+ doc.setFillColor(201,138,34);doc.rect(0,0,210,8,'F');t('JKR M-Sand Units | Mining Energy Intelligence',9,false,[93,98,104]);y+=2;
+ t(`${R2(e.ys)} a year from energy intelligence`,20,true);y+=3;
+ t(`Approve EMS 1.0 at ${R2(roi?roi.cost:650000)}. Expected payback ${isFinite(e.pay)?fmt(e.pay,1)+' months':'not reached'}; cost per tonne Rs ${e.cpt0.toFixed(1)} to Rs ${e.cpt1.toFixed(1)}.`,11);y+=4;
+ t('SEE',13,true,[26,102,196]);t(`Last ${a.n} days: ${fmt(a.kwh)} kWh, ${R2(a.cost)}, ${fmt(a.t)} t | ${a.sec.toFixed(2)} kWh/t | Rs ${a.cpt.toFixed(1)}/t | PF ${a.pf.toFixed(2)} | MD ${fmt(a.md)} kVA of ${fmt(cfg.cd)} | ${fmt(a.co2,1)} tCO2`);y+=3;
+ t('ANALYSE',13,true,[224,83,26]);OPP.forEach(o=>{t(`${o.title}  -  ${R2(o.money)}/month (${o.kind})`,10,true);t('Action: '+o.act,9,false,[93,98,104]);y+=1});t(`Total leakage ${R2(tot)} a month, ${R2(tot*12)} a year`,11,true);y+=3;
+ t('SAVE',13,true,[35,135,79]);c.sc.forEach(s=>t(`${s.n}: ${fmt(s.p*100,1)}% saving, ${R2(s.ys)} a year, payback ${isFinite(s.pay)?fmt(s.pay,1)+' months':'n/a'}, 3-yr ROI ${fmt(s.roi3*100)}%`));y+=3;
+ t('Demo data: figures simulated from the JKR single-line diagram. Tariff, contract demand and production are assumptions until bills, production data and site survey are received. 3Gi Vista Power, powered by 3Gi Automation.',8,false,[93,98,104]);
+ return doc.output('blob')}
+
+
+/* ---------- settings form ---------- */
+const rngTxt=a=>(a||[]).map(([x,y])=>x+'-'+y).join(', ');
+const rngParse=t=>String(t).split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(\d{1,2})\s*-\s*(\d{1,2})$/);if(!m)throw new Error(`"${x}" is not an hour range like 6-10`);const a=+m[1],b=+m[2];if(a>23||b>24)throw new Error(`"${x}" is outside 0–24`);return [a,b%24]});
+function prodHours(c){let n=0;for(let h=0;h<24;h++){const inA=h>=c.shifts.A[0]&&h<c.shifts.A[1],inB=h>=c.shifts.B[0]&&h<c.shifts.B[1];if((inA||inB)&&!c.breaks.includes(h))n+=inA?1:.93}return n}
+function fillForm(){const c=cfg,v=(id,x)=>{$('#'+id).value=x};v('opA1',c.shifts.A[0]);v('opA2',c.shifts.A[1]);v('opB1',c.shifts.B[0]);v('opB2',c.shifts.B[1]);v('opBr',c.breaks.join(', '));v('opOff',c.offDay);
+ const qty=Math.round(c.ratedTPH*.92*prodHours(c)/10)*10;v('prQty',qty);v('prM',Math.round(c.product['M-Sand']*100));v('prP',Math.round(c.product['P-Sand']*100));
+ v('trE',c.energyRate);v('trD',c.demandRate);v('trCD',c.cd);v('trTax',+(c.tax*100).toFixed(2));const T=c.tod||{};v('tdP',rngTxt(T.peak));v('tdPA',T.peakAdd||0);v('tdO',rngTxt(T.off));v('tdOA',-(T.offAdd||0));formHints()}
+function formHints(){try{const a1=+$('#opA1').value,a2=+$('#opA2').value,b1=+$('#opB1').value,b2=+$('#opB2').value,br=$('#opBr').value.split(',').map(x=>parseInt(x)).filter(x=>!isNaN(x));
+ const hrs=(a2-a1)+(b2-b1)-br.filter(h=>(h>=a1&&h<a2)||(h>=b1&&h<b2)).length;$('#opHrs').textContent=`${hrs} production hours a day`;
+ const q=+$('#prQty').value,m=+$('#prM').value,p=+$('#prP').value;$('#prOut').textContent=`About ${fmt(q/Math.max(1,hrs))} t/h while running · Aggregates ${fmt(Math.max(0,100-m-p))}% · about ${fmt(q*26)} t a month`}catch(_){}}
+function readForm(){const n=id=>{const v=parseFloat($('#'+id).value);if(!isFinite(v))throw new Error('fill in '+$('#'+id).closest('label').firstChild.textContent.trim());return v};
+ const c=JSON.parse(JSON.stringify(cfg)),A=[n('opA1'),n('opA2')],B=[n('opB1'),n('opB2')];
+ if(!(A[0]<A[1]&&B[0]<B[1]&&A[1]<=B[0]&&B[1]<=24))throw new Error('shifts must run in order within the day, Shift A before Shift B');
+ c.shifts={A,B};c.breaks=$('#opBr').value.split(',').map(x=>parseInt(x)).filter(x=>!isNaN(x)&&x>=0&&x<24);c.offDay=+$('#opOff').value;c.warmup=A[0]-1;c.overrun=B[1]<24?B[1]:-1;
+ const m=n('prM')/100,p=n('prP')/100;if(m+p>1)throw new Error('M-Sand and P-Sand shares add up to more than 100%');c.product={'M-Sand':m,'P-Sand':p,'Aggregates':1-m-p};
+ const ph=prodHours(c);if(ph<=0)throw new Error('no production hours left after breaks');c.ratedTPH=n('prQty')/(.92*ph);
+ c.energyRate=n('trE');c.demandRate=n('trD');c.cd=n('trCD');c.tax=n('trTax')/100;c.tod={peak:rngParse($('#tdP').value),peakAdd:n('tdPA'),off:rngParse($('#tdO').value),offAdd:-n('tdOA')};return c}
+function renderCost(){const a=R;$('#costH').textContent='Cost of electricity, '+({today:'today so far','7d':'last 7 days',mtd:'month to date'}[range]||'selected period');const T=cfg.tod||{peakAdd:0,offAdd:0},z=[['Normal',a.tz.normal,cfg.energyRate],['Peak',a.tz.peak,cfg.energyRate+(+T.peakAdd||0)],['Off-peak',a.tz.off,cfg.energyRate+(+T.offAdd||0)]],en=z.reduce((s,x)=>s+x[1]*x[2],0),dem=a.demCost+a.pen,tax=(en+dem)*cfg.tax;
+ $('#cres').innerHTML=`<div class="scroll"><table><tr><th>Charge</th><th>kWh</th><th>Rate</th><th>Amount</th></tr>${z.map(([l,k,r])=>`<tr><td>Energy, ${l.toLowerCase()} (${fmt(k/a.kwh*100)}%)</td><td>${fmt(k)}</td><td class="nw">₹${r.toFixed(2)}</td><td class="nw">${inr(k*r)}</td></tr>`).join('')}
+  <tr><td>Demand, ${fmt(Math.max(a.md,.85*cfg.cd))} kVA billed${a.pen?' + excess penalty':''}</td><td></td><td class="nw">₹${fmt(cfg.demandRate)}/kVA</td><td class="nw">${inr(dem)}</td></tr><tr><td>Electricity duty ${fmt(cfg.tax*100,1)}%</td><td></td><td></td><td class="nw">${inr(tax)}</td></tr>
+  <tr><td><b>Total</b></td><td><b>${fmt(a.kwh)}</b></td><td></td><td class="nw"><b>${inr(a.cost)}</b></td></tr></table></div>
+  <div class="big"><span class="small mute">Cost of electricity</span><b>₹${a.cpt.toFixed(1)} per tonne</b><span>${fmt(a.t)} t produced · effective ₹${a.rate.toFixed(2)} per kWh · ${a.sec.toFixed(2)} kWh/t</span>
+  <p class="small" style="margin:10px 0 0">${a.tz.peak?`Peak-hour energy costs ${inr(a.tz.peak*(+T.peakAdd||0))} extra in surcharge. Moving pump filling and start-up out of peak slots reduces it.`:'No energy falls in peak hours with these settings.'}</p></div>`}
+/* ---------- routing & events ---------- */
+const VIEWS=['cockpit','areas','sld','twin','benchmark','insights'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cockpit';$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));$$('.tabs a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ ({cockpit:()=>{renderCockpit();renderDetail();renderCost()},areas:renderAreas,sld:renderSLD,twin:()=>renderTwin(false),benchmark:renderBench,insights:renderIns})[v]();$('.tabs a[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'})}
+function rebuild(){simulate();A30=agg(D);R=agg(rangeDays(range));OPP=opportunities();roi=null;drawSLD();liveTick();route();renderCost();fillForm()}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+document.addEventListener('click',e=>{if(!e.target.closest('.kpi'))$$('.scb').forEach(x=>{if(!x.hidden){x.hidden=true;const b=document.querySelector(`[aria-controls="${x.id}"]`);b&&b.setAttribute('aria-expanded','false')}})});
+$('#kpis').addEventListener('click',e=>{const b=e.target.closest('.ib');if(!b)return;$$('.scb').forEach(x=>{if(x.id!==b.getAttribute('aria-controls'))x.hidden=true});const bx=document.getElementById(b.getAttribute('aria-controls')),o=bx.hidden;bx.hidden=!o;b.setAttribute('aria-expanded',o)});
+$('#sdFind').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();$$('#sdGrid .fn').forEach(b=>b.classList.toggle('hit',!!q&&b.textContent.toLowerCase().includes(q)));const f=$('#sdGrid .fn.hit');f&&f.scrollIntoView({block:'nearest',inline:'center',behavior:reduce?'auto':'smooth'})});
+$('#sdKids').addEventListener('change',e=>{const b=$('#sdKidsBox');if(b)b.hidden=!e.target.checked});
+$('#v-sld').addEventListener('click',e=>{const t=e.target.closest('[data-fd]');if(t)openFeeder(t.dataset.fd)});
+const closeFd=()=>{$('#fdM').hidden=true;document.body.classList.remove('mopen')};$('#fmClose').addEventListener('click',closeFd);$('#fdM').addEventListener('click',e=>{if(e.target.id==='fdM')closeFd()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#fdM').hidden)closeFd()});
+$('#arSort').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;arSort=b.dataset.s;$$('#arSort button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderAreas()});
+$('#v-areas').addEventListener('click',e=>{const t=e.target.closest('[data-ar]');if(t)openArea(t.dataset.ar)});
+const closeArea=()=>{$('#areaM').hidden=true;document.body.classList.remove('mopen')};$('#amClose').addEventListener('click',closeArea);$('#areaM').addEventListener('click',e=>{if(e.target.id==='areaM')closeArea();else if(e.target.closest('[data-go]'))closeArea()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#areaM').hidden)closeArea()});
+$('#mMetric').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mMetric=b.dataset.k;$$('#mMetric button').forEach(x=>x.setAttribute('aria-pressed',x===b));mainChart()});
+$('#chMain').addEventListener('click',e=>{const c=e.target.closest('.col');if(!c||range==='today')return;mSel=+c.dataset.i;mainChart()});
+$('#range').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;range=b.dataset.r;mSel=null;$$('#range button').forEach(x=>x.setAttribute('aria-pressed',x===b));R=agg(rangeDays(range));route()});
+const nodeClick=e=>{const n=e.target.closest('[data-id]');if(n)pick(n.dataset.id)};
+$('#mapBox').addEventListener('click',nodeClick);$('#mapBox').addEventListener('keydown',e=>{if(e.key==='Enter')nodeClick(e)});
+$$('#procMap .node').forEach(n=>{n.setAttribute('tabindex','0');n.setAttribute('role','button');n.setAttribute('aria-label',eqName(n.dataset.id))});
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){sel=g.dataset.go;const go=()=>{renderDetail();$('#mapSec').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})};if(location.hash==='#cockpit'||!location.hash)go();else{location.hash='#cockpit';setTimeout(go,50)}}});
+$('#picks').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;twinSel=b.dataset.tw;twinHour=null;renderTwin(false)});
+$('#ribbon').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const h=+b.dataset.h,last=D[D.length-1].hrs.length-1;twinHour=h===last?null:h;renderTwin(false)});
+$('#feed').addEventListener('input',()=>{const t=TW.find(x=>x.id===twinSel);curve(t,twinData(t,twinHour==null?D[D.length-1].hrs.length-1:twinHour))});
+$('#per').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;per=b.dataset.p;$$('#per button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderBench()});
+$('#insF').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;insF=b.dataset.f;$$('#insF button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderIns()});
+
+
+const tip=$('#tip');document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.style.display='none';return}tip.textContent=t.getAttribute('data-tip');tip.style.display='block';const w=tip.offsetWidth;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+'px';tip.style.top=(e.clientY+16)+'px'});
+const cfgTxt=$('#cfgTxt');cfgTxt.value=JSON.stringify(DEF,null,1);
+$('#sform').addEventListener('input',formHints);$('#sform').addEventListener('submit',e=>e.preventDefault());
+$('#setApply').addEventListener('click',()=>{try{cfg=readForm();cfgTxt.value=JSON.stringify(cfg,null,1);rebuild();$('#cfgMsg').textContent='Applied. All figures recalculated.'}catch(err){$('#cfgMsg').textContent='Not applied: '+err.message}});
+const setM=$('#setup');let setRet=null;const openSet=()=>{setRet=document.activeElement;fillForm();setM.hidden=false;document.body.classList.add('mopen');$('#opA1').focus()},closeSet=()=>{setM.hidden=true;document.body.classList.remove('mopen');setRet&&setRet.focus&&setRet.focus()};
+$('#setBtn').addEventListener('click',openSet);
+const thB=$('#thBtn'),isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches},thSync=()=>{const d=isDark();thB.setAttribute('aria-checked',d);$('#thLab').textContent=d?'Dark':'Light'};thSync();
+thB.addEventListener('click',()=>{const t=isDark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('jkr-theme',t)}catch(_){}thSync();route();renderCost()});$('#costEdit').addEventListener('click',openSet);$('#setClose').addEventListener('click',closeSet);setM.addEventListener('click',e=>{if(e.target===setM)closeSet()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!setM.hidden)closeSet()});
+$('#cfgApply').addEventListener('click',()=>{try{const c=JSON.parse(cfgTxt.value);if(!Array.isArray(c.eq)||!c.eq.length||!c.eq.every(q=>q.id&&q.name&&q.kw>0&&q.role))throw new Error('every equipment item needs id, name, kw and role');cfg={...JSON.parse(JSON.stringify(DEF)),...c};rebuild();$('#cfgMsg').textContent='Applied. Dashboard rebuilt.'}catch(err){$('#cfgMsg').textContent='Not applied: '+err.message}});
+$('#cfgReset').addEventListener('click',()=>{cfg=JSON.parse(JSON.stringify(DEF));cfgTxt.value=JSON.stringify(DEF,null,1);rebuild();$('#cfgMsg').textContent='JKR defaults restored.'});
+drawBelts();rebuild();setInterval(liveTick,3000);
+}
+</script>
+</body>
+</html>
